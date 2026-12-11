@@ -1,0 +1,11 @@
+{
+  "name": "Remix Sistem Absensi Dynamic QR — SDIT Al Izzah Pohuwato",
+  "description": "Sistem absensi pegawai berbasis Dynamic QR Code dengan keamanan token HMAC-SHA256, validasi GPS, foto selfie, dan integrasi Google Sheets \u0026 Google Apps Script untuk SDIT Al Izzah Pohuwato.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
