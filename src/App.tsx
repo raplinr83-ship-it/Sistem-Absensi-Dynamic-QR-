@@ -1,10 +1,26 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { KeyRound, LogOut, Monitor, QrCode, ShieldCheck, Smartphone } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+  AlertTriangle,
+  ExternalLink,
+  LogOut,
+  Monitor,
+  QrCode,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { EmployeeScanner } from './components/EmployeeScanner';
 import { GasDocsAndTests } from './components/GasDocsAndTests';
 import { MonitorScreen } from './components/MonitorScreen';
 import { TutorialAndPoster } from './components/TutorialAndPoster';
+import { auth, FIREBASE_CONSOLE_AUTH_URL } from './firebase';
+import {
+  loginWithGoogleOperator,
+  loginWithNameAndPassword,
+  logoutFirebaseUser,
+  resolveAuthenticatedEmployee,
+} from './services/firestoreAttendance';
 import type { AuthSession } from './types/attendance';
 
 type AppView = 'MONITOR' | 'ABSENSI' | 'ADMIN' | 'PANDUAN' | 'DOKUMENTASI';
@@ -22,130 +38,162 @@ function getOrCreateDeviceId(): string {
   }
 }
 
-const SAMPLE_ACCOUNTS = [
-  { label: 'Operator', nip: '198301012010011001', nama: 'Raplin, S.Pd.I' },
-  { label: 'Kepala Sekolah', nip: '197905122008011002', nama: 'Ustadz Ahmad Fauzi, M.Pd' },
-  { label: 'Pegawai 1', nip: '199003152019032001', nama: 'Ustadzah Siti Nurhaliza, S.Pd' },
-  { label: 'Pegawai 2', nip: '199208202020121003', nama: 'Ustadz Muhammad Yusuf, S.Pd' },
-];
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
 
-export default function App() {
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, ErrorBoundaryState> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      message: error?.message || 'Terjadi kesalahan saat berkomunikasi dengan Firebase.',
+    };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+          <div className="max-w-lg w-full bg-white border border-red-200 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center gap-2 text-red-700">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <h2 className="text-base font-bold">Gangguan Akses Data Cloud</h2>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed break-words">
+              {this.state.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+            >
+              Muat Ulang Halaman
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function AppContent() {
   const [view, setView] = useState<AppView>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('mode') === 'monitor' ? 'MONITOR' : 'ABSENSI';
   });
 
-  // Auth Bearer token stored strictly in React memory (never localStorage)
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
   const [deviceId] = useState<string>(() => getOrCreateDeviceId());
 
-  // Bootstrap / First-run setup state
-  const [bootChecked, setBootChecked] = useState<boolean>(false);
-  const [initialized, setInitialized] = useState<boolean>(true);
-  const [operatorPassInput, setOperatorPassInput] = useState<string>('');
-  const [employeePinInput, setEmployeePinInput] = useState<string>('');
-  const [bootError, setBootError] = useState<string | null>(null);
-  const [bootLoading, setBootLoading] = useState<boolean>(false);
-
-  // Login form state
-  const [nip, setNip] = useState<string>('198301012010011001');
+  // Login form state (Nama Lengkap + Kata Sandi)
+  const [nama, setNama] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [needsProviderSetup, setNeedsProviderSetup] = useState<boolean>(false);
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
+  const [googleLoading, setGoogleLoading] = useState<boolean>(false);
 
-  const checkBootstrap = useCallback(async () => {
-    try {
-      const res = await fetch('/api/auth/bootstrap-status');
-      if (res.ok) {
-        const data = (await res.json()) as { initialized: boolean };
-        setInitialized(data.initialized);
-      }
-    } catch {
-      // Ignore transient network error
-    } finally {
-      setBootChecked(true);
-    }
-  }, []);
-
+  // Sync Firebase Auth state on load / reload
   useEffect(() => {
-    void checkBootstrap();
-  }, [checkBootstrap]);
-
-  const handleBootstrap = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBootLoading(true);
-    setBootError(null);
-    try {
-      const res = await fetch('/api/auth/bootstrap', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          operator_password: operatorPassInput,
-          employee_default_pin: employeePinInput,
-        }),
-      });
-      const json = (await res.json()) as { ok: boolean; error?: string };
-      if (!res.ok || !json.ok) {
-        setBootError(json.error || 'Gagal menginisialisasi sistem.');
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setSession(null);
+        setAuthReady(true);
         return;
       }
-      setInitialized(true);
-      setPassword(operatorPassInput);
-    } catch {
-      setBootError('Gagal menghubungi server.');
-    } finally {
-      setBootLoading(false);
-    }
-  };
+
+      try {
+        const resolved = await resolveAuthenticatedEmployee(fbUser, deviceId);
+        if (resolved.ok && resolved.user) {
+          setSession({ user: resolved.user });
+          setLoginError(null);
+        } else {
+          setSession(null);
+          if (resolved.error) setLoginError(resolved.error);
+        }
+      } catch (err) {
+        setSession(null);
+        setLoginError(err instanceof Error ? err.message : 'Gagal memverifikasi akun.');
+      } finally {
+        setAuthReady(true);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [deviceId]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginLoading(true);
     setLoginError(null);
+    setNeedsProviderSetup(false);
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nip, password, device_id: deviceId }),
-      });
-      const json = (await res.json()) as {
-        ok: boolean;
-        token?: string;
-        expires_at?: number;
-        user?: AuthSession['user'];
-        error?: string;
-      };
-      if (!res.ok || !json.ok || !json.token || !json.user) {
-        setLoginError(json.error || 'Login gagal.');
+      const res = await loginWithNameAndPassword(nama, password, deviceId);
+      if (!res.ok || !res.user) {
+        setLoginError(res.error || 'Login gagal.');
+        setNeedsProviderSetup(Boolean(res.needsProviderSetup));
         return;
       }
-      const nextSession: AuthSession = {
-        token: json.token,
-        expires_at: json.expires_at || 0,
-        user: json.user,
-      };
-      setSession(nextSession);
+      setSession({ user: res.user });
       setPassword('');
-      if (json.user.role === 'OPERATOR' || json.user.role === 'KEPALA_SEKOLAH') {
+      if (res.user.role === 'OPERATOR' || res.user.role === 'KEPALA_SEKOLAH') {
         setView('ADMIN');
       } else {
         setView('ABSENSI');
       }
     } catch {
-      setLoginError('Gagal terhubung ke server otentikasi.');
+      setLoginError('Gagal terhubung ke layanan otentikasi Firebase.');
     } finally {
       setLoginLoading(false);
     }
   };
 
-  const handleLogout = () => {
+  const handleGoogleOperatorLogin = async () => {
+    setGoogleLoading(true);
+    setLoginError(null);
+    setNeedsProviderSetup(false);
+    try {
+      const res = await loginWithGoogleOperator(deviceId);
+      if (!res.ok || !res.user) {
+        setLoginError(res.error || 'Login Google gagal.');
+        return;
+      }
+      setSession({ user: res.user });
+      if (res.user.role === 'OPERATOR' || res.user.role === 'KEPALA_SEKOLAH') {
+        setView('ADMIN');
+      } else {
+        setView('ABSENSI');
+      }
+    } catch {
+      setLoginError('Gagal membuka jendela login Google.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logoutFirebaseUser();
     setSession(null);
     setView('ABSENSI');
   };
 
   // Dedicated Fullscreen Kiosk Monitor View
   if (view === 'MONITOR') {
-    return <MonitorScreen onExitMonitor={() => setView(session?.user.role === 'PEGAWAI' ? 'ABSENSI' : session ? 'ADMIN' : 'ABSENSI')} />;
+    return (
+      <MonitorScreen
+        onExitMonitor={() =>
+          setView(session?.user.role === 'PEGAWAI' ? 'ABSENSI' : session ? 'ADMIN' : 'ABSENSI')
+        }
+      />
+    );
   }
 
   return (
@@ -206,7 +254,7 @@ export default function App() {
                 view === 'DOKUMENTASI' ? 'text-emerald-800 font-semibold underline underline-offset-8' : ''
               }`}
             >
-              Pengujian & GAS
+              Pengujian &amp; Deploy
             </button>
           </nav>
 
@@ -214,7 +262,7 @@ export default function App() {
             {session ? (
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={() => void handleLogout()}
                 className="min-h-[40px] px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -276,7 +324,7 @@ export default function App() {
               view === 'DOKUMENTASI' ? 'bg-emerald-50 text-emerald-800 font-semibold' : ''
             }`}
           >
-            Uji & GAS
+            Uji &amp; Deploy
           </button>
         </div>
       </header>
@@ -289,8 +337,12 @@ export default function App() {
             onNavigateAbsensi={() => setView('ABSENSI')}
             onNavigateMonitor={() => setView('MONITOR')}
           />
+        ) : !authReady ? (
+          <div className="max-w-xl mx-auto px-4 py-16 text-center text-sm text-slate-500">
+            Memeriksa sesi akun Firebase...
+          </div>
         ) : !session ? (
-          /* Unauthenticated Portal: First-Run Setup or NIP Login */
+          /* Unauthenticated Portal: Nama + Password & Google Operator Sign-In */
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
               {/* Left Institutional Hero */}
@@ -311,7 +363,7 @@ export default function App() {
                     Sistem Absensi Pegawai Berbasis Dynamic QR Code
                   </h1>
                   <p className="text-sm text-emerald-100/90 mt-3 leading-relaxed">
-                    Absensi terenkripsi dengan rotasi QR otomatis setiap 30 detik, tanda tangan kriptografis HMAC-SHA256, validasi lokasi GPS radius sekolah, dan foto selfie verifikasi.
+                    Absensi terenkripsi dengan rotasi QR otomatis setiap 30 detik, tanda tangan kriptografis HMAC-SHA256, validasi lokasi GPS radius sekolah, dan penyimpanan cloud Firebase Firestore.
                   </p>
                 </div>
 
@@ -323,7 +375,7 @@ export default function App() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Smartphone className="w-4 h-4 text-amber-300 shrink-0" />
-                      <span>Anti Titip Absen & Device Lock</span>
+                      <span>Anti Titip Absen &amp; Device Lock</span>
                     </div>
                   </div>
                   <button
@@ -337,139 +389,85 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right Auth / Bootstrap Card */}
-              <div className="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 flex flex-col justify-center">
-                {!bootChecked ? (
-                  <div className="text-sm text-slate-500">Memeriksa status sistem...</div>
-                ) : !initialized ? (
-                  <form onSubmit={handleBootstrap} className="space-y-4">
-                    <div>
-                      <div className="flex items-center gap-2 text-emerald-800 text-xs font-semibold mb-1">
-                        <KeyRound className="w-4 h-4" />
-                        Aktivasi Awal Sistem Sekolah
-                      </div>
-                      <h2 className="text-xl font-bold text-slate-900">
-                        Atur Kata Sandi Operator & PIN Awal Pegawai
-                      </h2>
-                      <p className="text-xs text-slate-600 mt-1">
-                        Langkah satu kali untuk mengaktifkan akun Operator, Kepala Sekolah, dan daftar pegawai awal dengan enkripsi scrypt di server.
-                      </p>
+              {/* Right Auth Card */}
+              <div className="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 flex flex-col justify-center space-y-6">
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900">Masuk ke Portal Absensi</h2>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Gunakan <strong>Nama Lengkap</strong> dan <strong>Kata Sandi</strong> akun SDIT Al Izzah Pohuwato Anda (tanpa NIP).
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                    <input
+                      type="text"
+                      required
+                      value={nama}
+                      onChange={(e) => setNama(e.target.value)}
+                      placeholder="Contoh: Ustadzah Siti Nurhaliza, S.Pd"
+                      className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Masukkan kata sandi (min. 6 karakter)"
+                      className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                    />
+                  </div>
+
+                  {loginError && (
+                    <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-xl p-3 space-y-2">
+                      <p>{loginError}</p>
+                      {needsProviderSetup && (
+                        <a
+                          href={FIREBASE_CONSOLE_AUTH_URL}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 font-semibold underline text-red-900"
+                        >
+                          Aktifkan Email/Password di Firebase Console
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
                     </div>
+                  )}
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Kata Sandi Operator & Kepala Sekolah (min. 6 karakter)
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        minLength={6}
-                        value={operatorPassInput}
-                        onChange={(e) => setOperatorPassInput(e.target.value)}
-                        placeholder="Masukkan kata sandi Operator"
-                        className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                      />
-                    </div>
+                  <button
+                    type="submit"
+                    disabled={loginLoading}
+                    className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+                  >
+                    {loginLoading ? 'Memverifikasi Akun...' : 'Masuk dengan Nama & Kata Sandi'}
+                  </button>
+                </form>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        PIN / Kata Sandi Awal Pegawai (min. 4 karakter)
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        minLength={4}
-                        value={employeePinInput}
-                        onChange={(e) => setEmployeePinInput(e.target.value)}
-                        placeholder="Masukkan PIN awal pegawai"
-                        className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                      />
-                    </div>
-
-                    {bootError && (
-                      <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
-                        {bootError}
-                      </p>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={bootLoading}
-                      className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors"
-                    >
-                      {bootLoading ? 'Mengaktifkan Akun...' : 'Aktifkan Sistem & Lanjut Login'}
-                    </button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleLogin} className="space-y-4">
-                    <div>
-                      <h2 className="text-xl font-bold text-slate-900">Masuk ke Portal Absensi</h2>
-                      <p className="text-xs text-slate-600 mt-1">
-                        Gunakan NIP dan kata sandi akun SDIT Al Izzah Pohuwato Anda.
-                      </p>
-                    </div>
-
-                    {/* Quick NIP Picker for Convenient Testing */}
-                    <div>
-                      <span className="block text-xs text-slate-500 mb-1.5">Pilih cepat akun uji coba:</span>
-                      <div className="grid grid-cols-2 gap-2">
-                        {SAMPLE_ACCOUNTS.map((acc) => (
-                          <button
-                            key={acc.nip}
-                            type="button"
-                            onClick={() => setNip(acc.nip)}
-                            className={`px-3 py-2 rounded-xl border text-left text-xs transition-colors ${
-                              nip === acc.nip
-                                ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                            }`}
-                          >
-                            <div className="font-semibold">{acc.label}</div>
-                            <div className="font-mono text-[11px] text-slate-500 truncate">{acc.nip}</div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">NIP Pegawai / Admin</label>
-                      <input
-                        type="text"
-                        required
-                        value={nip}
-                        onChange={(e) => setNip(e.target.value)}
-                        placeholder="Masukkan NIP"
-                        className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi / PIN</label>
-                      <input
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Masukkan kata sandi"
-                        className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                      />
-                    </div>
-
-                    {loginError && (
-                      <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
-                        {loginError}
-                      </p>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={loginLoading}
-                      className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors"
-                    >
-                      {loginLoading ? 'Memverifikasi...' : 'Masuk Sekarang'}
-                    </button>
-                  </form>
-                )}
+                {/* Google Sign-In specifically for Initial Operator Setup / Admin Access */}
+                <div className="pt-5 border-t border-slate-200 space-y-3">
+                  <div className="text-xs text-slate-500 text-center">
+                    Atau aktivasi &amp; masuk sebagai Operator Sekolah
+                  </div>
+                  <button
+                    type="button"
+                    disabled={googleLoading}
+                    onClick={() => void handleGoogleOperatorLogin()}
+                    className="w-full min-h-[46px] px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                    {googleLoading ? 'Membuka Google Sign-In...' : 'Masuk dengan Google (Operator)'}
+                  </button>
+                  <p className="text-[11px] text-slate-500 text-center leading-relaxed">
+                    Khusus akun Operator awal (<span className="font-mono">raplin.r83@admin.sd.belajar.id</span>) untuk menginisialisasi database &amp; menambahkan akun guru/kepala sekolah.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -502,5 +500,13 @@ export default function App() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AppErrorBoundary>
+      <AppContent />
+    </AppErrorBoundary>
   );
 }

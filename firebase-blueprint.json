@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Global attendance QR configuration, schedule windows, and school geofence coordinates.",
+      "type": "object",
+      "properties": {
+        "qr_enabled": { "type": "boolean" },
+        "qr_interval_seconds": { "type": "number" },
+        "token_validity_seconds": { "type": "number" },
+        "checkin_start": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "checkin_end": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "checkin_on_time_limit": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "checkout_start": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "checkout_end": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "enforce_schedule": { "type": "boolean" },
+        "school_name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "school_lat": { "type": "number" },
+        "school_lng": { "type": "number" },
+        "school_radius_meters": { "type": "number" },
+        "require_device_binding": { "type": "boolean" },
+        "current_session_id": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "qr_enabled",
+        "qr_interval_seconds",
+        "token_validity_seconds",
+        "checkin_start",
+        "checkin_end",
+        "checkin_on_time_limit",
+        "checkout_start",
+        "checkout_end",
+        "enforce_schedule",
+        "school_name",
+        "school_lat",
+        "school_lng",
+        "school_radius_meters",
+        "require_device_binding",
+        "current_session_id",
+        "updatedAt"
+      ]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "School employee profile, role, active flag, and bound device identifier.",
+      "type": "object",
+      "properties": {
+        "employee_id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nama_lower": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "jabatan": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["OPERATOR", "KEPALA_SEKOLAH", "PEGAWAI"] },
+        "registered_device_id": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "status_aktif": { "type": "boolean" },
+        "auth_email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employee_id",
+        "nama",
+        "nama_lower",
+        "jabatan",
+        "role",
+        "registered_device_id",
+        "status_aktif",
+        "auth_email",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily verified check-in and check-out record per employee.",
+      "type": "object",
+      "properties": {
+        "attendance_id": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employee_id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employee_name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tanggal": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "jam_masuk": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "jam_pulang": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "status_masuk": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "status_pulang": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "distance_meters": { "type": "number" },
+        "qr_token_id": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "device_id": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "attendance_id",
+        "employee_id",
+        "employee_name",
+        "tanggal",
+        "jam_masuk",
+        "jam_pulang",
+        "status_masuk",
+        "status_pulang",
+        "latitude",
+        "longitude",
+        "distance_meters",
+        "qr_token_id",
+        "device_id",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsedToken": {
+      "title": "UsedToken",
+      "description": "Immutable per-employee single-use QR token lock.",
+      "type": "object",
+      "properties": {
+        "token_id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employee_id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attendance_type": { "type": "string", "enum": ["MASUK", "PULANG"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token_id", "employee_id", "attendance_type", "createdAt"]
+    },
+    "QRScanLog": {
+      "title": "QRScanLog",
+      "description": "Immutable audit trail of every QR scan attempt.",
+      "type": "object",
+      "properties": {
+        "scan_id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "token_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "employee_id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employee_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "scan_time": { "type": "string", "minLength": 8, "maxLength": 40 },
+        "attendance_type": { "type": "string", "enum": ["MASUK", "PULANG"] },
+        "validation_status": { "type": "string", "enum": ["BERHASIL", "DITOLAK", "KEDALUWARSA", "DIPROSES"] },
+        "gps_status": { "type": "string", "enum": ["VALID", "DI_LUAR_RADIUS", "TIDAK_TERSEDIA"] },
+        "failure_reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "device_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "scan_id",
+        "token_id",
+        "employee_id",
+        "employee_name",
+        "scan_time",
+        "attendance_type",
+        "validation_status",
+        "gps_status",
+        "failure_reason",
+        "device_id",
+        "createdAt"
+      ]
+    },
+    "QRSession": {
+      "title": "QRSession",
+      "description": "Audit record of dynamic QR tokens issued for school sessions.",
+      "type": "object",
+      "properties": {
+        "session_id": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "token_id": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issued_at": { "type": "number" },
+        "expires_at": { "type": "number" },
+        "status": { "type": "string", "enum": ["AKTIF", "KEDALUWARSA", "DIRESET"] },
+        "created_at": { "type": "string", "minLength": 8, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["session_id", "token_id", "issued_at", "expires_at", "status", "created_at", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Single global configuration document at /settings/global."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Employee profile and role document keyed by Firebase Auth UID."
+    },
+    "/absensi/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily attendance document keyed by {employeeId}_{YYYY-MM-DD}."
+    },
+    "/used_tokens/{usageId}": {
+      "schema": { "$ref": "#/entities/UsedToken" },
+      "description": "Immutable single-use QR token lock keyed by {tokenId}_{employeeId}_{attendanceType}."
+    },
+    "/qr_scan_log/{scanId}": {
+      "schema": { "$ref": "#/entities/QRScanLog" },
+      "description": "Immutable scan attempt audit logs."
+    },
+    "/qr_sessions/{tokenId}": {
+      "schema": { "$ref": "#/entities/QRSession" },
+      "description": "Audit records for issued QR session tokens."
+    }
+  }
+}

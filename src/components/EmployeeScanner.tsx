@@ -3,7 +3,6 @@ import jsQR from 'jsqr';
 import {
   AlertCircle,
   ArrowLeft,
-  Camera,
   CheckCircle2,
   Clock,
   LocateFixed,
@@ -15,12 +14,20 @@ import {
   Smartphone,
   UserCheck,
 } from 'lucide-react';
+import {
+  calcDistanceMeters,
+  defaultSystemSettings,
+  getEmployeeTodayStatus,
+  submitAttendanceScan,
+  subscribePublicSettings,
+} from '../services/firestoreAttendance';
 import type {
   AttendanceRecord,
   AttendanceReceipt,
   AttendanceType,
   AuthSession,
   QRScanLogRecord,
+  SystemSettings,
 } from '../types/attendance';
 
 interface EmployeeScannerProps {
@@ -39,28 +46,10 @@ type ProcessStep =
   | 'BERHASIL'
   | 'GAGAL';
 
-interface TodayStatusResponse {
+interface TodayStatusState {
   today: string;
   record: AttendanceRecord | null;
   recent_logs: QRScanLogRecord[];
-  school_location: {
-    school_name: string;
-    school_lat: number;
-    school_lng: number;
-    school_radius_meters: number;
-    require_selfie: boolean;
-  };
-}
-
-function calcDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const R = 6371000;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
 export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
@@ -68,7 +57,8 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
   deviceId,
   onOpenMonitor,
 }) => {
-  const [todayData, setTodayData] = useState<TodayStatusResponse | null>(null);
+  const [settings, setSettings] = useState<SystemSettings>(() => defaultSystemSettings());
+  const [todayData, setTodayData] = useState<TodayStatusState | null>(null);
   const [attendanceType, setAttendanceType] = useState<AttendanceType>('MASUK');
   const [step, setStep] = useState<ProcessStep>('IDLE');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -79,18 +69,11 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState<boolean>(false);
 
-  // Selfie state
-  const [selfieDataUrl, setSelfieDataUrl] = useState<string>('');
-  const [selfieCameraActive, setSelfieCameraActive] = useState<boolean>(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-
   // QR Scanner state
   const [qrCameraActive, setQrCameraActive] = useState<boolean>(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualTokenInput, setManualTokenInput] = useState<string>('');
   const [showManualInput, setShowManualInput] = useState<boolean>(false);
-
-  const selfieVideoRef = useRef<HTMLVideoElement | null>(null);
-  const selfieStreamRef = useRef<MediaStream | null>(null);
 
   const qrVideoRef = useRef<HTMLVideoElement | null>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -107,30 +90,29 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
       qrStreamRef.current.getTracks().forEach((t) => t.stop());
       qrStreamRef.current = null;
     }
-    if (selfieStreamRef.current) {
-      selfieStreamRef.current.getTracks().forEach((t) => t.stop());
-      selfieStreamRef.current = null;
-    }
     setQrCameraActive(false);
-    setSelfieCameraActive(false);
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribePublicSettings((next) => setSettings(next));
+    return () => unsub();
   }, []);
 
   const loadTodayStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/attendance/my-today', {
-        headers: { Authorization: `Bearer ${session.token}` },
+      const data = await getEmployeeTodayStatus(session.user.employee_id);
+      setTodayData({
+        today: data.today,
+        record: data.record,
+        recent_logs: data.recent_logs,
       });
-      if (res.ok) {
-        const data = (await res.json()) as TodayStatusResponse;
-        setTodayData(data);
-        if (data.record?.jam_masuk && !data.record?.jam_pulang) {
-          setAttendanceType('PULANG');
-        }
+      if (data.record?.jam_masuk && !data.record?.jam_pulang) {
+        setAttendanceType('PULANG');
       }
     } catch {
-      // Ignore transient network error
+      // Handled gracefully
     }
-  }, [session.token]);
+  }, [session.user.employee_id]);
 
   const requestGpsLocation = useCallback(() => {
     if (!navigator.geolocation) {
@@ -165,45 +147,6 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
     return () => stopStreams();
   }, [loadTodayStatus, requestGpsLocation, stopStreams]);
 
-  // Selfie camera controls
-  const startSelfieCamera = async () => {
-    stopStreams();
-    setCameraError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
-      selfieStreamRef.current = stream;
-      setSelfieCameraActive(true);
-      requestAnimationFrame(() => {
-        if (selfieVideoRef.current) {
-          selfieVideoRef.current.srcObject = stream;
-          void selfieVideoRef.current.play();
-        }
-      });
-    } catch {
-      setCameraError('Kamera belum mendapatkan izin. Mohon izinkan akses kamera di browser HP Anda.');
-    }
-  };
-
-  const captureSelfie = () => {
-    const video = selfieVideoRef.current;
-    if (!video || !video.videoWidth) return;
-    const canvas = document.createElement('canvas');
-    const targetW = 320;
-    const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
-    canvas.width = targetW;
-    canvas.height = targetH;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, targetW, targetH);
-    const compressed = canvas.toDataURL('image/jpeg', 0.65);
-    setSelfieDataUrl(compressed);
-    stopStreams();
-  };
-
-  // Submit scanned QR token to backend
   const submitAttendance = useCallback(
     async (qrToken: string) => {
       if (submittingRef.current) return;
@@ -213,13 +156,12 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
       setStep('QR_TERPINDAI');
 
       try {
-        await new Promise((r) => setTimeout(r, 180));
+        await new Promise((r) => setTimeout(r, 150));
         setStep('VALIDASI_TOKEN');
 
-        await new Promise((r) => setTimeout(r, 180));
+        await new Promise((r) => setTimeout(r, 150));
         setStep('PERIKSA_LOKASI');
 
-        // Refresh GPS if not yet acquired
         let latToSend = coords?.lat ?? null;
         let lngToSend = coords?.lng ?? null;
 
@@ -243,53 +185,37 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
         }
 
         setStep('MENYIMPAN');
-        const res = await fetch('/api/attendance/scan', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${session.token}`,
-          },
-          body: JSON.stringify({
-            qr_token: qrToken.trim(),
-            attendance_type: attendanceType,
-            latitude: latToSend,
-            longitude: lngToSend,
-            device_id: deviceId,
-            selfie_data_url: selfieDataUrl,
-          }),
+        const result = await submitAttendanceScan({
+          user: session.user,
+          settings,
+          qrToken,
+          attendanceType,
+          latitude: latToSend,
+          longitude: lngToSend,
+          deviceId,
         });
 
-        const data = (await res.json()) as {
-          ok: boolean;
-          error?: string;
-          receipt?: AttendanceReceipt;
-        };
-
-        if (!res.ok || !data.ok || !data.receipt) {
+        if (!result.ok || !result.receipt) {
           setStep('GAGAL');
-          setErrorMessage(data.error || 'Absensi gagal diproses oleh server.');
+          setErrorMessage(result.error || 'Absensi gagal diproses oleh sistem.');
+          void loadTodayStatus();
           return;
         }
 
         setStep('BERHASIL');
-        setReceipt(data.receipt);
+        setReceipt(result.receipt);
         void loadTodayStatus();
-      } catch {
+      } catch (err) {
         setStep('GAGAL');
-        setErrorMessage('Koneksi terputus saat mengirim data absensi. Periksa jaringan Anda.');
+        setErrorMessage(err instanceof Error ? err.message : 'Koneksi terputus saat menyimpan absensi.');
       } finally {
         submittingRef.current = false;
       }
     },
-    [attendanceType, coords, deviceId, loadTodayStatus, selfieDataUrl, session.token, stopStreams]
+    [attendanceType, coords, deviceId, loadTodayStatus, session.user, settings, stopStreams]
   );
 
-  // Live QR Scanner Loop
   const startQrScanner = async () => {
-    if (todayData?.school_location.require_selfie && !selfieDataUrl) {
-      setErrorMessage('Ambil foto selfie verifikasi terlebih dahulu sebelum memindai QR Code.');
-      return;
-    }
     stopStreams();
     setErrorMessage(null);
     setCameraError(null);
@@ -346,7 +272,6 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
     setManualTokenInput('');
   };
 
-  // Section 11: Confirmation Receipt Screen
   if (receipt) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">
@@ -365,7 +290,7 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
               ALHAMDULILLAH, ABSENSI BERHASIL!
             </h1>
             <p className="text-sm text-slate-600 mt-1.5 max-w-md">
-              Data kehadiran Anda telah tercatat di sistem SDIT Al Izzah Pohuwato.
+              Data kehadiran Anda telah tercatat di sistem Firebase SDIT Al Izzah Pohuwato.
             </p>
           </div>
 
@@ -377,10 +302,6 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
             <div className="py-3 flex justify-between gap-4">
               <dt className="text-slate-500">Nama Pegawai</dt>
               <dd className="font-semibold text-slate-900 text-right">{receipt.employee_name}</dd>
-            </div>
-            <div className="py-3 flex justify-between gap-4">
-              <dt className="text-slate-500">NIP</dt>
-              <dd className="font-mono text-slate-900 tabular-nums">{receipt.nip}</dd>
             </div>
             <div className="py-3 flex justify-between gap-4">
               <dt className="text-slate-500">Tanggal</dt>
@@ -419,20 +340,17 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
     );
   }
 
-  const schoolLoc = todayData?.school_location;
-  const distanceMeters =
-    coords && schoolLoc
-      ? calcDistanceMeters(coords.lat, coords.lng, schoolLoc.school_lat, schoolLoc.school_lng)
-      : null;
-  const withinRadius =
-    distanceMeters !== null && schoolLoc ? distanceMeters <= schoolLoc.school_radius_meters : null;
+  const distanceMeters = coords
+    ? calcDistanceMeters(coords.lat, coords.lng, settings.school_lat, settings.school_lng)
+    : null;
+  const withinRadius = distanceMeters !== null ? distanceMeters <= settings.school_radius_meters : null;
 
   const stepLabels: { key: ProcessStep; label: string }[] = [
     { key: 'MENUNGGU_QR', label: 'Menunggu pemindaian QR' },
     { key: 'QR_TERPINDAI', label: 'QR Code berhasil dipindai' },
     { key: 'VALIDASI_TOKEN', label: 'Memvalidasi token' },
     { key: 'PERIKSA_LOKASI', label: 'Memeriksa lokasi' },
-    { key: 'MENYIMPAN', label: 'Menyimpan absensi' },
+    { key: 'MENYIMPAN', label: 'Menyimpan ke Firestore' },
     { key: 'BERHASIL', label: 'Absensi berhasil' },
   ];
 
@@ -440,13 +358,12 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      {/* Top Employee Summary */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
           <p className="text-xs font-medium text-emerald-700">Absensi Pegawai · SDIT Al Izzah Pohuwato</p>
           <h1 className="text-2xl font-bold text-slate-900 mt-0.5">{session.user.nama}</h1>
           <p className="text-sm text-slate-500 font-mono tabular-nums mt-0.5">
-            NIP {session.user.nip} · {session.user.jabatan} · Perangkat {deviceId.slice(0, 12)}
+            {session.user.jabatan} · Perangkat {deviceId.slice(0, 12)}
           </p>
         </div>
         <button
@@ -460,7 +377,6 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
-        {/* Main Attendance Action Column */}
         <div className="lg:col-span-7 space-y-5">
           {/* 1. Attendance Type Selector */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
@@ -493,91 +409,13 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
             </div>
           </div>
 
-          {/* 2. Selfie Verification */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-5">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">2. Foto Selfie Kehadiran</h2>
-                <p className="text-xs text-slate-500">
-                  Foto dikompresi otomatis dan diarsipkan untuk mencegah titip absen.
-                </p>
-              </div>
-              {selfieDataUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelfieDataUrl('');
-                    void startSelfieCamera();
-                  }}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-                >
-                  Ulangi Foto
-                </button>
-              )}
-            </div>
-
-            {selfieDataUrl ? (
-              <div className="flex items-center gap-4">
-                <img
-                  src={selfieDataUrl}
-                  alt="Selfie Verifikasi Pegawai"
-                  className="w-24 h-24 rounded-xl object-cover border border-emerald-200"
-                />
-                <div className="text-sm">
-                  <div className="font-semibold text-emerald-700 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Foto selfie siap dikirim
-                  </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Lanjutkan ke langkah pemindaian QR Code di bawah.
-                  </p>
-                </div>
-              </div>
-            ) : selfieCameraActive ? (
-              <div className="space-y-3">
-                <video
-                  ref={selfieVideoRef}
-                  playsInline
-                  muted
-                  className="w-full max-h-64 rounded-xl bg-slate-950 object-cover"
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={captureSelfie}
-                    className="flex-1 min-h-[48px] px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold flex items-center justify-center gap-2"
-                  >
-                    <Camera className="w-4 h-4" />
-                    Ambil Foto Selfie
-                  </button>
-                  <button
-                    type="button"
-                    onClick={stopStreams}
-                    className="min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium"
-                  >
-                    Batal
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={startSelfieCamera}
-                className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-emerald-700/30 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
-              >
-                <Camera className="w-4 h-4" />
-                Aktifkan Kamera Selfie
-              </button>
-            )}
-          </div>
-
-          {/* 3. Live QR Camera Scanner */}
+          {/* 2. Live QR Camera Scanner */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">3. Pindai QR Code Monitor</h2>
+                <h2 className="text-base font-bold text-slate-900">2. Pindai QR Code Monitor</h2>
                 <p className="text-xs text-slate-500">
-                  Arahkan kamera ke Layar Absensi SDIT Al Izzah Pohuwato.
+                  Arahkan kamera ke Layar Absensi {settings.school_name}.
                 </p>
               </div>
               <button
@@ -611,7 +449,7 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
                 className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 <QrCode className="w-5 h-5" />
-                Buka Kamera & Pindai QR Code
+                Buka Kamera &amp; Pindai QR Code
               </button>
             )}
 
@@ -640,7 +478,6 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
               </div>
             )}
 
-            {/* Process Status Progression */}
             {step !== 'IDLE' && (
               <div className="mt-5 pt-4 border-t border-slate-100">
                 <div className="text-xs font-semibold text-slate-700 mb-2.5">Status Proses Absensi:</div>
@@ -679,7 +516,6 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
               </div>
             )}
 
-            {/* Clear Failure / Camera / Permission Alert */}
             {(errorMessage || cameraError) && (
               <div className="mt-4 p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 text-sm flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
@@ -692,9 +528,7 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
           </div>
         </div>
 
-        {/* Right Info Column: GPS Status, Today's Attendance, Recent Attempts */}
         <div className="lg:col-span-5 space-y-5">
-          {/* GPS Status Card */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
@@ -738,8 +572,8 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
                     {withinRadius === null
                       ? 'Menghitung...'
                       : withinRadius
-                      ? `Di dalam radius (maks ${schoolLoc?.school_radius_meters} m)`
-                      : `Di luar radius (maks ${schoolLoc?.school_radius_meters} m)`}
+                      ? `Di dalam radius (maks ${settings.school_radius_meters} m)`
+                      : `Di luar radius (maks ${settings.school_radius_meters} m)`}
                   </span>
                 </div>
               </div>
@@ -748,7 +582,6 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
             )}
           </div>
 
-          {/* Today's Record */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <UserCheck className="w-5 h-5 text-emerald-700" />
@@ -782,7 +615,6 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
             )}
           </div>
 
-          {/* Device & Security Info */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <Smartphone className="w-5 h-5 text-emerald-700" />
@@ -826,7 +658,7 @@ export const EmployeeScanner: React.FC<EmployeeScannerProps> = ({
 
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2 text-xs text-slate-500">
               <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>Dilindungi validasi token HMAC-SHA256, GPS radius, selfie & pengikatan perangkat.</span>
+              <span>Dilindungi validasi token HMAC-SHA256, GPS radius, &amp; pengikatan perangkat.</span>
             </div>
           </div>
         </div>

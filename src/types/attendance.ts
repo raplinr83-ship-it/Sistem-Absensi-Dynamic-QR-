@@ -8,18 +8,17 @@ export type GpsStatus = 'VALID' | 'DI_LUAR_RADIUS' | 'TIDAK_TERSEDIA';
 
 export interface EmployeeUser {
   employee_id: string;
-  nip: string;
   nama: string;
+  nama_lower: string;
   jabatan: string;
   role: UserRole;
-  registered_device_id: string | null;
+  registered_device_id: string;
   status_aktif: boolean;
+  auth_email: string;
 }
 
 export interface AuthSession {
-  token: string;
   user: EmployeeUser;
-  expires_at: number;
 }
 
 export interface ActiveQRResponse {
@@ -30,12 +29,11 @@ export interface ActiveQRResponse {
   session_id?: string;
   issued_at?: number;
   expires_at?: number;
-  interval_seconds: number;
+  interval_seconds: 30 | 45 | 60;
   server_time_iso: string;
   server_time_epoch: number;
   jakarta_date: string;
   jakarta_time: string;
-  schedule_window?: string;
 }
 
 export interface QRSessionRecord {
@@ -52,7 +50,6 @@ export interface QRScanLogRecord {
   token_id: string;
   employee_id: string;
   employee_name: string;
-  nip: string;
   scan_time: string;
   attendance_type: AttendanceType;
   validation_status: ValidationStatus;
@@ -65,7 +62,6 @@ export interface AttendanceRecord {
   attendance_id: string;
   employee_id: string;
   employee_name: string;
-  nip: string;
   tanggal: string;
   jam_masuk: string;
   jam_pulang: string;
@@ -74,7 +70,6 @@ export interface AttendanceRecord {
   latitude: number;
   longitude: number;
   distance_meters: number;
-  foto: string;
   qr_token_id: string;
   device_id: string;
 }
@@ -93,11 +88,8 @@ export interface SystemSettings {
   school_lat: number;
   school_lng: number;
   school_radius_meters: number;
-  require_selfie: boolean;
   require_device_binding: boolean;
   current_session_id: string;
-  gas_web_app_url: string;
-  backend_mode: 'HYBRID_LOCAL' | 'LIVE_GAS';
 }
 
 export interface DashboardStatistics {
@@ -115,7 +107,6 @@ export interface SuspiciousActivityItem {
   id: string;
   time: string;
   employee_name: string;
-  nip: string;
   category: string;
   detail: string;
   severity: 'TINGGI' | 'SEDANG';
@@ -135,14 +126,12 @@ export interface DashboardPayload {
 export interface AttendanceReceipt {
   attendance_id: string;
   employee_name: string;
-  nip: string;
   tanggal: string;
   jam_absensi: string;
   attendance_type: AttendanceType;
   status_kehadiran: string;
   lokasi_absensi: string;
   distance_meters: number;
-  foto_url: string;
 }
 
 export interface SecurityTestCaseResult {

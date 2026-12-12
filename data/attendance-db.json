@@ -1,0 +1,768 @@
+{
+  "initialized": true,
+  "settings": {
+    "qr_enabled": true,
+    "qr_interval_seconds": 30,
+    "token_validity_seconds": 30,
+    "checkin_start": "05:30",
+    "checkin_end": "10:00",
+    "checkin_on_time_limit": "07:15",
+    "checkout_start": "12:00",
+    "checkout_end": "18:00",
+    "enforce_schedule": false,
+    "school_name": "SDIT Al Izzah Pohuwato",
+    "school_lat": 0.4638,
+    "school_lng": 121.9502,
+    "school_radius_meters": 150,
+    "require_selfie": true,
+    "require_device_binding": true,
+    "current_session_id": "SES-20261212-01",
+    "gas_web_app_url": "",
+    "backend_mode": "HYBRID_LOCAL"
+  },
+  "employees": [
+    {
+      "employee_id": "EMP-OP-001",
+      "nip": "198301012010011001",
+      "nama": "Raplin, S.Pd.I",
+      "jabatan": "Operator Sistem Sekolah",
+      "role": "OPERATOR",
+      "password_hash": "81c9188ed94e92b79dcc4725bfacb71e:488acd9436f31b3845a0ed1045c26eacc568241eed2fed0c2e0deeb08958c7f729dfa770042367b0c9a4878ae561029cbe735812958b6f3c5f67581acee7fdc7",
+      "registered_device_id": "DEV-5D5A37D9-0DE",
+      "status_aktif": true
+    },
+    {
+      "employee_id": "EMP-KS-001",
+      "nip": "197905122008011002",
+      "nama": "Ustadz Ahmad Fauzi, M.Pd",
+      "jabatan": "Kepala Sekolah SDIT Al Izzah",
+      "role": "KEPALA_SEKOLAH",
+      "password_hash": "81c9188ed94e92b79dcc4725bfacb71e:488acd9436f31b3845a0ed1045c26eacc568241eed2fed0c2e0deeb08958c7f729dfa770042367b0c9a4878ae561029cbe735812958b6f3c5f67581acee7fdc7",
+      "registered_device_id": null,
+      "status_aktif": true
+    },
+    {
+      "employee_id": "EMP-PG-001",
+      "nip": "199003152019032001",
+      "nama": "Ustadzah Siti Nurhaliza, S.Pd",
+      "jabatan": "Guru Kelas IV",
+      "role": "PEGAWAI",
+      "password_hash": "174d5aa7a83d433e8d0f577c73fc5333:ea995a4e18169405c6eceb635d26ac920cd8585ae45005bba86c5cc9e3116f12a0163412ec2fc59f65583d93085a532f9765b2764493567e2acdacbfdd65c3fa",
+      "registered_device_id": null,
+      "status_aktif": true
+    },
+    {
+      "employee_id": "EMP-PG-002",
+      "nip": "199208202020121003",
+      "nama": "Ustadz Muhammad Yusuf, S.Pd",
+      "jabatan": "Guru Tahfidz",
+      "role": "PEGAWAI",
+      "password_hash": "174d5aa7a83d433e8d0f577c73fc5333:ea995a4e18169405c6eceb635d26ac920cd8585ae45005bba86c5cc9e3116f12a0163412ec2fc59f65583d93085a532f9765b2764493567e2acdacbfdd65c3fa",
+      "registered_device_id": null,
+      "status_aktif": true
+    },
+    {
+      "employee_id": "EMP-PG-003",
+      "nip": "199411042022032004",
+      "nama": "Aisyah Rahman, S.E",
+      "jabatan": "Staf Tata Usaha",
+      "role": "PEGAWAI",
+      "password_hash": "174d5aa7a83d433e8d0f577c73fc5333:ea995a4e18169405c6eceb635d26ac920cd8585ae45005bba86c5cc9e3116f12a0163412ec2fc59f65583d93085a532f9765b2764493567e2acdacbfdd65c3fa",
+      "registered_device_id": null,
+      "status_aktif": true
+    }
+  ],
+  "qr_sessions": [
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-C3DE956A618C",
+      "issued_at": 1797071238,
+      "expires_at": 1797071268,
+      "status": "AKTIF",
+      "created_at": "2026-12-12T18:27:18+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-C14FF312B141",
+      "issued_at": 1797071209,
+      "expires_at": 1797071239,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:26:49+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-4AFEADE8FBEF",
+      "issued_at": 1797071180,
+      "expires_at": 1797071210,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:26:20+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-812E4BA51778",
+      "issued_at": 1797071151,
+      "expires_at": 1797071181,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:25:51+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-6BD087737377",
+      "issued_at": 1797071122,
+      "expires_at": 1797071152,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:25:22+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-54640B70C3B8",
+      "issued_at": 1797071093,
+      "expires_at": 1797071123,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:24:53+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-2D5BCBF7D98E",
+      "issued_at": 1797071064,
+      "expires_at": 1797071094,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:24:24+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-7F99ECA2258B",
+      "issued_at": 1797071035,
+      "expires_at": 1797071065,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:23:55+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-041C0FD464F5",
+      "issued_at": 1797071006,
+      "expires_at": 1797071036,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:23:26+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-59E3F7F8B1BB",
+      "issued_at": 1797070977,
+      "expires_at": 1797071007,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:22:57+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-2105733A3834",
+      "issued_at": 1797070948,
+      "expires_at": 1797070978,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:22:28+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-53009656B4C8",
+      "issued_at": 1797070919,
+      "expires_at": 1797070949,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:21:59+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-03B18D6BA182",
+      "issued_at": 1797070890,
+      "expires_at": 1797070920,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:21:30+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-4A4F56C984A9",
+      "issued_at": 1797070861,
+      "expires_at": 1797070891,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:21:01+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-97289AF8FC0E",
+      "issued_at": 1797070819,
+      "expires_at": 1797070849,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:20:19+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-9537C2E29915",
+      "issued_at": 1797070790,
+      "expires_at": 1797070820,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:19:50+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-1DE020D41D63",
+      "issued_at": 1797070761,
+      "expires_at": 1797070791,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:19:21+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-3AC1AFD86BBB",
+      "issued_at": 1797070732,
+      "expires_at": 1797070762,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:18:52+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-2091FBC88080",
+      "issued_at": 1797070694,
+      "expires_at": 1797070724,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:18:14+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-FC1761FBFAF8",
+      "issued_at": 1797070503,
+      "expires_at": 1797070533,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:15:03+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-52E410CA6C90",
+      "issued_at": 1797070467,
+      "expires_at": 1797070497,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:14:27+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-DEBDD73DFB45",
+      "issued_at": 1797070438,
+      "expires_at": 1797070468,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:13:58+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-ED7FB3E95949",
+      "issued_at": 1797070409,
+      "expires_at": 1797070439,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:13:29+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-AC89BECC3363",
+      "issued_at": 1797070380,
+      "expires_at": 1797070410,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:13:00+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-DA4A1ABCAF25",
+      "issued_at": 1797070351,
+      "expires_at": 1797070381,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:12:31+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-00905571067D",
+      "issued_at": 1797070322,
+      "expires_at": 1797070352,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:12:02+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-C26BCAC1CDEF",
+      "issued_at": 1797070293,
+      "expires_at": 1797070323,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:11:33+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-E778FBF75D4F",
+      "issued_at": 1797070264,
+      "expires_at": 1797070294,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:11:04+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-3241D5A3166C",
+      "issued_at": 1797070235,
+      "expires_at": 1797070265,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:10:35+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-BA499F972044",
+      "issued_at": 1797070206,
+      "expires_at": 1797070236,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:10:06+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-4FB7BD053DB8",
+      "issued_at": 1797070177,
+      "expires_at": 1797070207,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:09:37+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-1CA2041D4B26",
+      "issued_at": 1797070148,
+      "expires_at": 1797070178,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:09:08+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-6BFC874C7335",
+      "issued_at": 1797070119,
+      "expires_at": 1797070149,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:08:39+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-1819191C46BB",
+      "issued_at": 1797070090,
+      "expires_at": 1797070120,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:08:10+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-32FB7FDF05B0",
+      "issued_at": 1797070060,
+      "expires_at": 1797070090,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:07:40+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-1BA93AB56EF4",
+      "issued_at": 1797070031,
+      "expires_at": 1797070061,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:07:11+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-DE09245A7735",
+      "issued_at": 1797070002,
+      "expires_at": 1797070032,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:06:42+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-DBF33B874F4C",
+      "issued_at": 1797069973,
+      "expires_at": 1797070003,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:06:13+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-965C1D6A5F1D",
+      "issued_at": 1797069944,
+      "expires_at": 1797069974,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:05:44+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-C5E444560A98",
+      "issued_at": 1797069900,
+      "expires_at": 1797069930,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:05:00+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-75BEE1C65B2D",
+      "issued_at": 1797069871,
+      "expires_at": 1797069901,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:04:31+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-378E397DCFD7",
+      "issued_at": 1797069842,
+      "expires_at": 1797069872,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:04:02+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-860D4081F902",
+      "issued_at": 1797069813,
+      "expires_at": 1797069843,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:03:33+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-CBBCBAA73C1E",
+      "issued_at": 1797069784,
+      "expires_at": 1797069814,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:03:04+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-28777897E43E",
+      "issued_at": 1797069755,
+      "expires_at": 1797069785,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:02:35+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-82405B9F825D",
+      "issued_at": 1797069669,
+      "expires_at": 1797069699,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:01:09+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-8E65AD2679DF",
+      "issued_at": 1797069640,
+      "expires_at": 1797069670,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:00:40+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-547AFE265F90",
+      "issued_at": 1797069611,
+      "expires_at": 1797069641,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T18:00:11+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-85361E2DEE4D",
+      "issued_at": 1797069581,
+      "expires_at": 1797069611,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:59:41+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-C258CBCCE385",
+      "issued_at": 1797069552,
+      "expires_at": 1797069582,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:59:12+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-82284640EB57",
+      "issued_at": 1797069523,
+      "expires_at": 1797069553,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:58:43+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-DDF1ABEAFBA8",
+      "issued_at": 1797069494,
+      "expires_at": 1797069524,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:58:14+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-E3C96C4B4AA8",
+      "issued_at": 1797069465,
+      "expires_at": 1797069495,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:57:45+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-E2161D766909",
+      "issued_at": 1797069436,
+      "expires_at": 1797069466,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:57:16+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-117A51F9CB7C",
+      "issued_at": 1797069407,
+      "expires_at": 1797069437,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:56:47+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-1AE526A1C782",
+      "issued_at": 1797069378,
+      "expires_at": 1797069408,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:56:18+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-E7DE72212DA1",
+      "issued_at": 1797069349,
+      "expires_at": 1797069379,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:55:49+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-7E1A248A03D0",
+      "issued_at": 1797069320,
+      "expires_at": 1797069350,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:55:20+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-826803F07F88",
+      "issued_at": 1797069291,
+      "expires_at": 1797069321,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:54:51+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-2207A6104B5D",
+      "issued_at": 1797069262,
+      "expires_at": 1797069292,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:54:22+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-391BADCC8C70",
+      "issued_at": 1797069233,
+      "expires_at": 1797069263,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:53:53+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-BCB5D743A5D7",
+      "issued_at": 1797069204,
+      "expires_at": 1797069234,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:53:24+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-2E664D13A395",
+      "issued_at": 1797069175,
+      "expires_at": 1797069205,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:52:55+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-E13D396F6A30",
+      "issued_at": 1797069146,
+      "expires_at": 1797069176,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:52:26+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-604EF4BB370E",
+      "issued_at": 1797069117,
+      "expires_at": 1797069147,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:51:57+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-A523CB3D8A48",
+      "issued_at": 1797069088,
+      "expires_at": 1797069118,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:51:28+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-BA90304C1ED2",
+      "issued_at": 1797069059,
+      "expires_at": 1797069089,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:50:59+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-5D84D78769E3",
+      "issued_at": 1797069030,
+      "expires_at": 1797069060,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:50:30+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-D9DE10296C02",
+      "issued_at": 1797069001,
+      "expires_at": 1797069031,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:50:01+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-E9EE1028E390",
+      "issued_at": 1797068972,
+      "expires_at": 1797069002,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:49:32+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-1AA79550773B",
+      "issued_at": 1797068943,
+      "expires_at": 1797068973,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:49:03+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-F6049FBB889D",
+      "issued_at": 1797068914,
+      "expires_at": 1797068944,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:48:34+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-01503C5F8AA0",
+      "issued_at": 1797068885,
+      "expires_at": 1797068915,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:48:05+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-AFBED74BBA48",
+      "issued_at": 1797068856,
+      "expires_at": 1797068886,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:47:36+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-F4F784D1278C",
+      "issued_at": 1797068827,
+      "expires_at": 1797068857,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:47:07+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-E47197D95AC7",
+      "issued_at": 1797068798,
+      "expires_at": 1797068828,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:46:38+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-18E2AB617319",
+      "issued_at": 1797068769,
+      "expires_at": 1797068799,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:46:09+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-9FA7761F1AFA",
+      "issued_at": 1797068740,
+      "expires_at": 1797068770,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:45:40+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-A959C5291066",
+      "issued_at": 1797068711,
+      "expires_at": 1797068741,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:45:11+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-74859DEA014D",
+      "issued_at": 1797068682,
+      "expires_at": 1797068712,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:44:42+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-530ED3CE5B39",
+      "issued_at": 1797068653,
+      "expires_at": 1797068683,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:44:13+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-CDB0E5DD8303",
+      "issued_at": 1797068623,
+      "expires_at": 1797068653,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:43:43+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-8F1BBCE13ECF",
+      "issued_at": 1797068594,
+      "expires_at": 1797068624,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:43:14+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-F7A3F44D59A9",
+      "issued_at": 1797068565,
+      "expires_at": 1797068595,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:42:45+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-81D410D207F0",
+      "issued_at": 1797068536,
+      "expires_at": 1797068566,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:42:16+08:00"
+    },
+    {
+      "session_id": "SES-20261212-01",
+      "token_id": "TOK-DED507B19EF5",
+      "issued_at": 1797068507,
+      "expires_at": 1797068537,
+      "status": "KEDALUWARSA",
+      "created_at": "2026-12-12T17:41:47+08:00"
+    }
+  ],
+  "qr_scan_log": [],
+  "absensi": [],
+  "used_token_keys": []
+}

@@ -3,7 +3,6 @@ import QRCode from 'qrcode';
 import {
   AlertCircle,
   BookOpen,
-  Camera,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -19,7 +18,6 @@ import {
   RotateCcw,
   ShieldCheck,
   Smartphone,
-  UserCheck,
   Users,
 } from 'lucide-react';
 
@@ -40,10 +38,10 @@ const ROLE_STEPS: Record<RoleGuide, TutorialStep[]> = {
   PEGAWAI: [
     {
       number: '01',
-      title: 'Buka Portal & Login dengan NIP',
+      title: 'Buka Portal & Login dengan Nama',
       summary: 'Akses website dari browser Chrome atau Safari di HP pribadi tanpa instal aplikasi.',
       instruction:
-        'Masukkan NIP/NIY serta PIN awal dari Operator. Pastikan tidak memakai mode penyamaran (Incognito) agar perangkat HP dikenali secara konsisten.',
+        'Masukkan Nama Lengkap Anda (sesuai yang didaftarkan Operator) serta Kata Sandi. Pastikan tidak memakai mode penyamaran (Incognito) agar perangkat HP dikenali secara konsisten.',
       tip: 'Perangkat pertama yang digunakan untuk login otomatis terikat dengan akun Anda untuk mencegah titip absen.',
       screenTitle: 'Portal Login Pegawai',
     },
@@ -67,15 +65,6 @@ const ROLE_STEPS: Record<RoleGuide, TutorialStep[]> = {
     },
     {
       number: '04',
-      title: 'Ambil Foto Selfie Verifikasi',
-      summary: 'Bukti kehadiran visual yang dikompresi ringan dan diarsipkan aman oleh server.',
-      instruction:
-        'Ketuk Aktifkan Kamera Selfie, posisikan wajah dengan pencahayaan cukup, lalu ketuk Ambil Foto Selfie sebelum memindai QR Code.',
-      tip: 'Jika foto kurang jelas, ketuk Ulangi Foto sebelum melanjutkan ke tahap pemindaian.',
-      screenTitle: 'Kamera Selfie Kehadiran',
-    },
-    {
-      number: '05',
       title: 'Pindai QR Dinamis di Layar Monitor',
       summary: 'QR Code di monitor sekolah berganti otomatis setiap 30 detik dengan token unik.',
       instruction:
@@ -84,7 +73,7 @@ const ROLE_STEPS: Record<RoleGuide, TutorialStep[]> = {
       screenTitle: 'Pemindai Dynamic QR Code',
     },
     {
-      number: '06',
+      number: '05',
       title: 'Terima Bukti Kehadiran Tercatat',
       summary: 'Nomor transaksi, jam WITA, status ketepatan waktu, dan jarak GPS langsung tampil.',
       instruction:
@@ -96,10 +85,10 @@ const ROLE_STEPS: Record<RoleGuide, TutorialStep[]> = {
   KEPALA_SEKOLAH: [
     {
       number: '01',
-      title: 'Login dengan NIP Kepala Sekolah',
+      title: 'Login dengan Nama Kepala Sekolah',
       summary: 'Akses khusus mode pemantauan pimpinan tanpa risiko mengubah konfigurasi teknis.',
       instruction:
-        'Masuk menggunakan NIP Kepala Sekolah dan kata sandi yang diberikan Operator untuk langsung diarahkan ke Dashboard Admin.',
+        'Masuk menggunakan Nama Lengkap Kepala Sekolah dan kata sandi yang didaftarkan Operator untuk langsung diarahkan ke Dashboard Admin.',
       tip: 'Akun Kepala Sekolah memiliki akses baca penuh terhadap statistik, rekap kehadiran, dan log anomali.',
       screenTitle: 'Login Pimpinan Sekolah',
     },
@@ -114,10 +103,10 @@ const ROLE_STEPS: Record<RoleGuide, TutorialStep[]> = {
     },
     {
       number: '03',
-      title: 'Periksa Rekap Kehadiran & Ketepatan Waktu',
+      title: 'Periksa Rekap Kehadiran & Ekspor CSV',
       summary: 'Pantau jam masuk, status Tepat Waktu/Terlambat, jam pulang, dan jarak lokasi.',
       instruction:
-        'Gunakan kolom pencarian nama/NIP dan filter status (Semua, Berhasil, Ditolak, Kedaluwarsa) untuk meninjau kedisiplinan harian.',
+        'Gunakan kolom pencarian nama dan filter status (Semua, Berhasil, Ditolak, Kedaluwarsa) untuk meninjau kedisiplinan harian atau unduh rekap CSV.',
       tip: 'Batas waktu Tepat Waktu (default 07:15 WITA) ditetapkan oleh Operator pada Pengaturan QR Code.',
       screenTitle: 'Tabel Rekap Kehadiran',
     },
@@ -126,19 +115,19 @@ const ROLE_STEPS: Record<RoleGuide, TutorialStep[]> = {
       title: 'Tinjau Anomali & Jalankan Uji Keamanan',
       summary: 'Transparansi penuh terhadap upaya QR kedaluwarsa, luar radius, atau beda perangkat.',
       instruction:
-        'Buka tab Riwayat Token & Anomali untuk audit percobaan ditolak, serta menu Pengujian & GAS untuk memverifikasi 12 skenario keamanan sistem.',
-      tip: 'Semua percobaan yang gagal tetap tercatat di log server sehingga mudah diaudit.',
+        'Buka tab Riwayat Token & Anomali untuk audit percobaan ditolak, serta menu Pengujian & Deploy untuk memverifikasi 12 skenario keamanan sistem.',
+      tip: 'Semua percobaan yang gagal tetap tercatat permanen di log cloud sehingga mudah diaudit.',
       screenTitle: 'Audit Keamanan & Anomali',
     },
   ],
   OPERATOR: [
     {
       number: '01',
-      title: 'Aktivasi Sistem & Input Data Guru',
-      summary: 'Siapkan akun Operator, Kepala Sekolah, dan seluruh daftar guru/staf.',
+      title: 'Aktivasi Google Operator & Input Data Guru',
+      summary: 'Siapkan akun Operator, Kepala Sekolah, dan seluruh daftar guru/staf di cloud.',
       instruction:
-        'Lakukan aktivasi awal kata sandi, lalu buka Dashboard Admin tab Pegawai & Perangkat untuk menambahkan seluruh NIP, nama, dan PIN awal pegawai.',
-      tip: 'Gunakan PIN awal yang seragam saat sosialisasi hari pertama agar mudah diingat guru.',
+        'Klik Masuk dengan Google (Operator) pada login pertama untuk mengaktifkan database cloud, lalu buka tab Pegawai & Perangkat untuk menambahkan Nama Lengkap, jabatan, dan kata sandi (min. 6 karakter) seluruh pegawai.',
+      tip: 'Pastikan penyedia login Email/Password sudah aktif di Firebase Console agar guru dapat langsung login memakai Nama Lengkap & Kata Sandi.',
       screenTitle: 'Manajemen Akun Pegawai',
     },
     {
@@ -170,12 +159,12 @@ const ROLE_STEPS: Record<RoleGuide, TutorialStep[]> = {
     },
     {
       number: '05',
-      title: 'Hubungkan ke Google Sheets (Opsional Live)',
-      summary: 'Arsipkan log absensi dan foto selfie langsung ke Google Drive sekolah.',
+      title: 'Pantau Cloud Firestore & Ekspor CSV',
+      summary: 'Seluruh absensi tersimpan otomatis di cloud tanpa biaya tambahan foto selfie.',
       instruction:
-        'Salin Code.gs dari menu Pengujian & GAS, deploy sebagai Web App Google Apps Script, lalu tempel URL-nya pada Pengaturan QR Code.',
-      tip: 'Gunakan tombol Uji Koneksi GAS sebelum beralih ke Mode Live Google Apps Script.',
-      screenTitle: 'Integrasi Google Sheets',
+        'Gunakan tombol Ekspor Rekap (CSV) pada tab Pemantauan QR & Absensi kapan saja untuk mengunduh laporan harian ke Excel atau Google Sheets.',
+      tip: 'Cek tab Pengujian & Deploy apabila ingin melihat panduan lengkap konfigurasi Vercel & Firebase.',
+      screenTitle: 'Rekap Cloud & Ekspor',
     },
   ],
 };
@@ -198,7 +187,6 @@ export const TutorialAndPoster: React.FC<TutorialAndPosterProps> = ({
   // Interactive simulator internal states (for hands-on practice)
   const [simPermissionAllowed, setSimPermissionAllowed] = useState<boolean>(true);
   const [simAttendanceType, setSimAttendanceType] = useState<'MASUK' | 'PULANG'>('MASUK');
-  const [simSelfieTaken, setSimSelfieTaken] = useState<boolean>(false);
   const [simQrCountdown, setSimQrCountdown] = useState<number>(30);
   const [simScanResult, setSimScanResult] = useState<'IDLE' | 'BERHASIL' | 'KEDALUWARSA'>('IDLE');
   const [simQrDataUrl, setSimQrDataUrl] = useState<string>('');
@@ -229,7 +217,7 @@ export const TutorialAndPoster: React.FC<TutorialAndPosterProps> = ({
     setSimScanResult('IDLE');
   };
 
-  // Generate sample QR for interactive simulator step 5
+  // Generate sample QR for interactive simulator step 4 (index 3)
   useEffect(() => {
     let mounted = true;
     const tokenPreview = `SIMULASI-SDIT-AL-IZZAH-T${simQrCountdown > 0 ? 'AKTIF' : 'EXPIRED'}`;
@@ -245,9 +233,9 @@ export const TutorialAndPoster: React.FC<TutorialAndPosterProps> = ({
     };
   }, [simQrCountdown > 0]);
 
-  // Countdown tick when on employee step 5 (index 4)
+  // Countdown tick when on employee step 4 (index 3)
   useEffect(() => {
-    if (activeTab !== 'SIMULASI' || roleGuide !== 'PEGAWAI' || stepIdx !== 4) return;
+    if (activeTab !== 'SIMULASI' || roleGuide !== 'PEGAWAI' || stepIdx !== 3) return;
     const timer = setInterval(() => {
       setSimQrCountdown((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
@@ -283,13 +271,13 @@ Link Portal Pemantauan:
 ${cleanUrl}
 
 Akun Kepala Sekolah:
-- NIP: 197905122008011002
-- Kata Sandi: [Sesuai kata sandi yang telah disepakati]
+- Nama Login: [Nama Lengkap Kepala Sekolah]
+- Kata Sandi: [Sesuai kata sandi yang telah didaftarkan]
 
 Melalui menu Dashboard Admin, Bapak dapat memantau secara langsung:
 1. Jumlah guru yang sudah & belum absen hari ini.
 2. Jam masuk, status Tepat Waktu (batas ${onTimeLimit} WITA) / Terlambat, dan jam pulang.
-3. Log audit pemindaian dan validasi radius GPS sekolah.
+3. Log audit pemindaian, validasi radius GPS sekolah, serta ekspor rekap CSV.
 
 Mohon arahan dan pendampingan Bapak saat sosialisasi kepada dewan guru. Terima kasih.
 Wassalamu'alaikum Warahmatullahi Wabarakatuh.
@@ -305,9 +293,9 @@ Pagi ini kita mulai simulasi absensi QR di sekolah:
 
 1. Buka link: ${cleanUrl}
 2. Gunakan Chrome atau Safari (jangan mode Incognito/Penyamaran).
-3. Login memakai NIP masing-masing dan PIN awal: ${defaultPin}
+3. Login memakai Nama Lengkap masing-masing dan kata sandi awal: ${defaultPin}
 4. Aktifkan GPS dan izinkan akses Kamera saat diminta browser.
-5. Ambil foto selfie lalu pindai QR di Layar Monitor (QR berganti tiap 30 detik).
+5. Pilih Absen Masuk lalu pindai QR di Layar Monitor (QR berganti tiap 30 detik).
 
 Jika terkendala izin GPS, kamera, atau perangkat terkunci, silakan temui ${operatorContact} di dekat Layar Monitor. Terima kasih.`;
     }
@@ -321,17 +309,16 @@ Link Portal Absensi:
 ${cleanUrl}
 
 Data Login Pegawai:
-- Username / NIP: [Sesuai NIP/NIY masing-masing]
-- PIN Awal: ${defaultPin}
+- Nama Lengkap: [Sesuai nama yang didaftarkan Operator]
+- Kata Sandi Awal: ${defaultPin}
 
 Langkah Singkat Cara Absen:
 1. Buka link di atas lewat Chrome/Safari (bukan mode penyamaran).
-2. Login menggunakan NIP dan PIN Anda.
+2. Login menggunakan Nama Lengkap dan kata sandi Anda.
 3. Ketuk Izinkan (Allow) untuk akses Lokasi GPS dan Kamera.
 4. Pilih Absen Masuk (pagi, batas tepat waktu ${onTimeLimit} WITA) atau Absen Pulang (sore).
-5. Ambil foto selfie verifikasi.
-6. Ketuk Buka Kamera & Pindai QR Code, lalu arahkan ke Layar Monitor QR sekolah sebelum hitungan 30 detik habis.
-7. Pastikan muncul keterangan "ALHAMDULILLAH, ABSENSI BERHASIL!".
+5. Ketuk Buka Kamera & Pindai QR Code, lalu arahkan ke Layar Monitor QR sekolah sebelum hitungan 30 detik habis.
+6. Pastikan muncul keterangan "ALHAMDULILLAH, ABSENSI BERHASIL!".
 
 Catatan Penting:
 - Gunakan 1 HP yang sama setiap hari (sistem otomatis mengikat perangkat untuk mencegah titip absen).
@@ -483,7 +470,6 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
                     type="button"
                     onClick={() => {
                       setStepIdx(0);
-                      setSimSelfieTaken(false);
                       setSimQrCountdown(30);
                       setSimScanResult('IDLE');
                       setSimPermissionAllowed(true);
@@ -512,13 +498,13 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
                         </div>
                       </div>
                       <div>
-                        <div className="text-xs font-semibold text-slate-700 mb-1">NIP / NIY Pegawai</div>
-                        <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs text-slate-800">
-                          199003152019032001
+                        <div className="text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</div>
+                        <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-800">
+                          Ustadzah Siti Nurhaliza, S.Pd
                         </div>
                       </div>
                       <div>
-                        <div className="text-xs font-semibold text-slate-700 mb-1">PIN Awal</div>
+                        <div className="text-xs font-semibold text-slate-700 mb-1">Kata Sandi</div>
                         <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs text-slate-800">
                           ••••••
                         </div>
@@ -641,49 +627,6 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
                   )}
 
                   {roleGuide === 'PEGAWAI' && stepIdx === 3 && (
-                    <div className="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
-                      {!simSelfieTaken ? (
-                        <>
-                          <div className="aspect-video rounded-xl bg-slate-900 text-slate-200 flex flex-col items-center justify-center p-4 text-center">
-                            <Camera className="w-8 h-8 text-amber-300 mb-2" />
-                            <div className="text-xs font-medium">Pratinjau Kamera Depan HP</div>
-                            <div className="text-[11px] text-slate-400 mt-0.5">
-                              Pastikan wajah terlihat jelas sebelum mengambil foto
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setSimSelfieTaken(true)}
-                            className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-2"
-                          >
-                            <Camera className="w-4 h-4" />
-                            Simulasi Ambil Foto Selfie
-                          </button>
-                        </>
-                      ) : (
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-14 h-14 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                              <UserCheck className="w-7 h-7" />
-                            </div>
-                            <div className="text-xs">
-                              <div className="font-bold text-emerald-800">Foto Selfie Terverifikasi</div>
-                              <div className="text-slate-500 mt-0.5">Terkompresi otomatis (~42 KB) · Siap pindai QR</div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setSimSelfieTaken(false)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            Ulangi
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {roleGuide === 'PEGAWAI' && stepIdx === 4 && (
                     <div className="max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                         <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center">
@@ -744,7 +687,7 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
                       {simScanResult === 'BERHASIL' && (
                         <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
                           <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                          <span>Token valid dan aktif. Lanjutkan ke langkah 06 untuk melihat bukti absensi.</span>
+                          <span>Token valid dan aktif. Lanjutkan ke langkah 05 untuk melihat bukti absensi.</span>
                         </div>
                       )}
                       {simScanResult === 'KEDALUWARSA' && (
@@ -756,7 +699,7 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
                     </div>
                   )}
 
-                  {roleGuide === 'PEGAWAI' && stepIdx === 5 && (
+                  {roleGuide === 'PEGAWAI' && stepIdx === 4 && (
                     <div className="max-w-sm mx-auto bg-white border border-slate-200 rounded-2xl p-5 space-y-3 text-xs">
                       <div className="text-center pb-3 border-b border-slate-100">
                         <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-2">
@@ -960,7 +903,7 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
               <div>
                 <h2 className="text-base font-bold text-slate-900">Kustomisasi & Cetak Poster Sosialisasi</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Sesuaikan link portal dan PIN awal, lalu cetak ukuran A4 atau simpan sebagai PDF untuk dibagikan ke guru.
+                  Sesuaikan link portal dan kata sandi awal, lalu cetak ukuran A4 atau simpan sebagai PDF untuk dibagikan ke guru.
                 </p>
               </div>
               <button
@@ -984,7 +927,7 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">PIN Awal Pegawai</label>
+                <label className="block font-semibold text-slate-700 mb-1">Kata Sandi Awal Pegawai</label>
                 <input
                   type="text"
                   value={defaultPin}
@@ -1051,13 +994,13 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
                   {[
                     {
                       no: '01',
-                      title: 'Buka Portal & Login NIP',
-                      desc: `Buka link portal absensi di Chrome/Safari HP (jangan mode Incognito), lalu masuk menggunakan NIP dan PIN awal (${defaultPin}).`,
+                      title: 'Buka Portal & Login Nama',
+                      desc: `Buka link portal absensi di Chrome/Safari HP (jangan mode Incognito), lalu masuk memakai Nama Lengkap dan kata sandi awal (${defaultPin}).`,
                     },
                     {
                       no: '02',
-                      title: 'Izinkan GPS & Ambil Selfie',
-                      desc: 'Ketuk Izinkan saat diminta akses Lokasi & Kamera. Pastikan GPS di dalam radius sekolah, pilih Masuk/Pulang, lalu ambil foto selfie.',
+                      title: 'Izinkan GPS & Pilih Mode',
+                      desc: 'Ketuk Izinkan saat diminta akses Lokasi & Kamera. Pastikan status GPS berada di dalam radius sekolah, lalu pilih Absen Masuk atau Pulang.',
                     },
                     {
                       no: '03',
@@ -1152,7 +1095,7 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
             <div>
               <h2 className="text-base font-bold text-slate-900">Atur Isi Pengumuman</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Pilih sasaran pesan lalu sesuaikan detail tanggal, link, dan PIN awal sekolah.
+                Pilih sasaran pesan lalu sesuaikan detail tanggal, link, dan kata sandi awal sekolah.
               </p>
             </div>
 
@@ -1161,7 +1104,7 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
               <div className="grid grid-cols-1 gap-2">
                 {(
                   [
-                    { id: 'GURU', title: 'Grup Guru & Staf (Sosialisasi Awal)', desc: 'Berisi link, PIN awal, dan panduan 7 langkah absen.' },
+                    { id: 'GURU', title: 'Grup Guru & Staf (Sosialisasi Awal)', desc: 'Berisi link, panduan login Nama, dan 6 langkah absen.' },
                     { id: 'KEPALA_SEKOLAH', title: 'Kepala Sekolah (Laporan & Panduan Pantau)', desc: 'Berisi cara melihat rekap kehadiran dan audit keamanan.' },
                     { id: 'HARI_PERTAMA', title: 'Pengingat Pagi Hari Pertama Uji Coba', desc: 'Pesan singkat pengingat saat pagi hari pelaksanaan.' },
                   ] as const
@@ -1204,7 +1147,7 @@ Wassalamu'alaikum Warahmatullahi Wabarakatuh.`;
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">PIN Awal Pegawai</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Kata Sandi Awal Pegawai</label>
                   <input
                     type="text"
                     value={defaultPin}

@@ -4,6 +4,8 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Database,
+  Download,
+  ExternalLink,
   LocateFixed,
   Lock,
   Plus,
@@ -16,6 +18,14 @@ import {
   Smartphone,
   Users,
 } from 'lucide-react';
+import { FIREBASE_CONSOLE_AUTH_URL, FIREBASE_PROJECT_ID } from '../firebase';
+import {
+  createEmployeeWithPassword,
+  getAdminDashboardData,
+  resetEmployeeDevice,
+  resetQrSession,
+  updateSystemSettings,
+} from '../services/firestoreAttendance';
 import type {
   AuthSession,
   DashboardPayload,
@@ -29,6 +39,14 @@ interface AdminDashboardProps {
 }
 
 type AdminTab = 'PEMANTAUAN' | 'PENGATURAN_QR' | 'RIWAYAT_SESI' | 'PEGAWAI';
+
+function escapeCsvCell(value: string | number): string {
+  let str = String(value ?? '');
+  if (/^[=+\-@]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   session,
@@ -47,37 +65,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [draftSettings, setDraftSettings] = useState<SystemSettings | null>(null);
   const [savingSettings, setSavingSettings] = useState<boolean>(false);
   const [settingsFeedback, setSettingsFeedback] = useState<{ ok: boolean; text: string } | null>(null);
-  const [gasTestFeedback, setGasTestFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Add Employee Form
-  const [newNip, setNewNip] = useState('');
   const [newNama, setNewNama] = useState('');
   const [newJabatan, setNewJabatan] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('PEGAWAI');
   const [newPassword, setNewPassword] = useState('');
-  const [empFeedback, setEmpFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [savingEmployee, setSavingEmployee] = useState(false);
+  const [empFeedback, setEmpFeedback] = useState<{
+    ok: boolean;
+    text: string;
+    needsProviderSetup?: boolean;
+  } | null>(null);
 
   const isOperator = session.user.role === 'OPERATOR';
 
   const fetchDashboard = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/dashboard', {
-        headers: { Authorization: `Bearer ${session.token}` },
-      });
-      if (!res.ok) {
-        const err = (await res.json()) as { error?: string };
-        throw new Error(err.error || 'Gagal memuat dashboard.');
-      }
-      const payload = (await res.json()) as DashboardPayload & { ok: boolean };
+      const payload = await getAdminDashboardData();
       setData(payload);
       setDraftSettings((prev) => prev || payload.settings);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat data.');
+      setError(err instanceof Error ? err.message : 'Gagal memuat data Firestore.');
     } finally {
       setLoading(false);
     }
-  }, [session.token]);
+  }, []);
 
   useEffect(() => {
     void fetchDashboard();
@@ -91,69 +105,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSavingSettings(true);
     setSettingsFeedback(null);
     try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.token}`,
-        },
-        body: JSON.stringify(draftSettings),
+      const updated = await updateSystemSettings(draftSettings);
+      setDraftSettings(updated);
+      setSettingsFeedback({
+        ok: true,
+        text: 'Pengaturan QR Code & lokasi sekolah berhasil disimpan ke Firebase Firestore.',
       });
-      const json = (await res.json()) as { ok: boolean; settings?: SystemSettings; error?: string };
-      if (!res.ok || !json.ok || !json.settings) {
-        setSettingsFeedback({ ok: false, text: json.error || 'Gagal menyimpan pengaturan.' });
-        return;
-      }
-      setDraftSettings(json.settings);
-      setSettingsFeedback({ ok: true, text: 'Pengaturan QR Code & lokasi sekolah berhasil disimpan.' });
       void fetchDashboard();
-    } catch {
-      setSettingsFeedback({ ok: false, text: 'Kesalahan jaringan saat menyimpan pengaturan.' });
+    } catch (err) {
+      setSettingsFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Gagal menyimpan pengaturan ke Firestore.',
+      });
     } finally {
       setSavingSettings(false);
     }
   };
 
   const handleResetQrSession = async () => {
-    if (!isOperator) return;
+    if (!isOperator || !data) return;
     setSettingsFeedback(null);
     try {
-      const res = await fetch('/api/qr/reset', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session.token}` },
+      const updated = await resetQrSession(draftSettings || data.settings);
+      setDraftSettings(updated);
+      setSettingsFeedback({
+        ok: true,
+        text: 'Sesi QR berhasil direset. Token baru langsung aktif di layar monitor.',
       });
-      const json = (await res.json()) as { ok: boolean; error?: string };
-      if (!res.ok || !json.ok) {
-        setSettingsFeedback({ ok: false, text: json.error || 'Gagal mereset sesi QR.' });
-        return;
-      }
-      setSettingsFeedback({ ok: true, text: 'Sesi QR berhasil direset. Token baru langsung aktif di monitor.' });
       void fetchDashboard();
-    } catch {
-      setSettingsFeedback({ ok: false, text: 'Gagal menghubungi server untuk reset sesi.' });
-    }
-  };
-
-  const handleTestGasConnection = async () => {
-    if (!isOperator || !draftSettings) return;
-    setGasTestFeedback(null);
-    try {
-      const res = await fetch('/api/admin/gas-test', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.token}`,
-        },
-        body: JSON.stringify({ gas_web_app_url: draftSettings.gas_web_app_url }),
+    } catch (err) {
+      setSettingsFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Gagal mereset sesi QR.',
       });
-      const json = (await res.json()) as { ok: boolean; result?: unknown; error?: string };
-      if (!res.ok || !json.ok) {
-        setGasTestFeedback({ ok: false, text: json.error || 'Koneksi GAS gagal.' });
-        return;
-      }
-      setGasTestFeedback({ ok: true, text: 'Koneksi Google Apps Script berhasil terverifikasi!' });
-    } catch {
-      setGasTestFeedback({ ok: false, text: 'Gagal melakukan uji koneksi ke Google Apps Script.' });
     }
   };
 
@@ -167,7 +151,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       });
       setSettingsFeedback({
         ok: true,
-        text: 'Koordinat lokasi Anda saat ini disalin ke kolom titik sekolah. Klik Simpan Pengaturan untuk menerapkan.',
+        text: 'Koordinat lokasi Anda saat ini disalin ke kolom titik sekolah. Klik Simpan Pengaturan QR untuk menerapkan.',
       });
     });
   };
@@ -175,49 +159,89 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isOperator) return;
+    setSavingEmployee(true);
     setEmpFeedback(null);
     try {
-      const res = await fetch('/api/admin/employees', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.token}`,
-        },
-        body: JSON.stringify({
-          nip: newNip,
-          nama: newNama,
-          jabatan: newJabatan,
-          role: newRole,
-          password: newPassword,
-        }),
+      const res = await createEmployeeWithPassword({
+        nama: newNama,
+        jabatan: newJabatan,
+        role: newRole,
+        password: newPassword,
       });
-      const json = (await res.json()) as { ok: boolean; error?: string };
-      if (!res.ok || !json.ok) {
-        setEmpFeedback({ ok: false, text: json.error || 'Gagal menambah pegawai.' });
+      if (!res.ok) {
+        setEmpFeedback({
+          ok: false,
+          text: res.error || 'Gagal menambah pegawai.',
+          needsProviderSetup: res.needsProviderSetup,
+        });
         return;
       }
-      setNewNip('');
       setNewNama('');
       setNewJabatan('');
       setNewPassword('');
-      setEmpFeedback({ ok: true, text: 'Pegawai baru berhasil ditambahkan.' });
+      setEmpFeedback({
+        ok: true,
+        text: `Akun "${res.employee?.nama}" berhasil disimpan. Pegawai dapat login memakai Nama Lengkap & Kata Sandi tersebut.`,
+      });
       void fetchDashboard();
-    } catch {
-      setEmpFeedback({ ok: false, text: 'Kesalahan jaringan.' });
+    } catch (err) {
+      setEmpFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Gagal menyimpan akun pegawai.',
+      });
+    } finally {
+      setSavingEmployee(false);
     }
   };
 
   const handleResetDevice = async (employeeId: string) => {
     if (!isOperator) return;
     try {
-      await fetch(`/api/admin/employees/${encodeURIComponent(employeeId)}/reset-device`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session.token}` },
-      });
+      await resetEmployeeDevice(employeeId);
       void fetchDashboard();
     } catch {
-      // Ignore transient error
+      // Handled via structured Firestore error boundary if critical
     }
+  };
+
+  const handleExportAttendanceCsv = () => {
+    if (!data) return;
+    const headers = [
+      'ID Transaksi',
+      'Nama Pegawai',
+      'Tanggal',
+      'Jam Masuk',
+      'Status Masuk',
+      'Jam Pulang',
+      'Status Pulang',
+      'Jarak Sekolah (m)',
+      'Token QR',
+    ];
+    const rows = data.attendance_records.map((rec) =>
+      [
+        rec.attendance_id,
+        rec.employee_name,
+        rec.tanggal,
+        rec.jam_masuk || '-',
+        rec.status_masuk || '-',
+        rec.jam_pulang || '-',
+        rec.status_pulang || '-',
+        rec.distance_meters >= 0 ? rec.distance_meters : '-',
+        rec.qr_token_id,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    const csvContent = [headers.map(escapeCsvCell).join(','), ...rows].join('\n');
+    const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rekap-absensi-sdit-al-izzah-${data.server_time_jakarta.slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   if (loading && !data) {
@@ -251,7 +275,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const matchQuery =
       !q ||
       log.employee_name.toLowerCase().includes(q) ||
-      log.nip.toLowerCase().includes(q) ||
+      log.token_id.toLowerCase().includes(q) ||
       log.failure_reason.toLowerCase().includes(q);
     return matchStatus && matchQuery;
   });
@@ -398,7 +422,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari nama, NIP, alasan..."
+                    placeholder="Cari nama, token, alasan..."
                     className="min-h-[40px] pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
                 </div>
@@ -430,7 +454,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <th className="py-3 px-4 font-semibold">Waktu</th>
                     <th className="py-3 px-4 font-semibold">Nama Pegawai</th>
-                    <th className="py-3 px-4 font-semibold">NIP</th>
                     <th className="py-3 px-4 font-semibold">Jenis Absensi</th>
                     <th className="py-3 px-4 font-semibold">Status Pemindaian</th>
                     <th className="py-3 px-4 font-semibold">Status GPS</th>
@@ -440,7 +463,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <tbody className="divide-y divide-slate-100">
                   {filteredLogs.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-10 text-center text-slate-500">
+                      <td colSpan={6} className="py-10 text-center text-slate-500">
                         Belum ada aktivitas pemindaian QR yang sesuai filter.
                       </td>
                     </tr>
@@ -451,7 +474,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {log.scan_time.replace('T', ' ').slice(0, 19)}
                         </td>
                         <td className="py-3 px-4 font-medium text-slate-900">{log.employee_name}</td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-slate-600">{log.nip}</td>
                         <td className="py-3 px-4 font-medium text-slate-800">{log.attendance_type}</td>
                         <td className="py-3 px-4">
                           <span
@@ -474,11 +496,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* Daily Attendance Table (ABSENSI) */}
           <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="p-5 border-b border-slate-200">
-              <h2 className="text-lg font-bold text-slate-900">Rekap Kehadiran Pegawai (ABSENSI)</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Data kehadiran terverifikasi beserta jam masuk, jam pulang, jarak GPS, dan arsip foto selfie.
-              </p>
+            <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Rekap Kehadiran Pegawai (ABSENSI)</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Data kehadiran terverifikasi beserta jam masuk, jam pulang, jarak GPS, dan ID token QR.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportAttendanceCsv}
+                disabled={data!.attendance_records.length === 0}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold text-slate-800 flex items-center gap-2 whitespace-nowrap shrink-0"
+              >
+                <Download className="w-4 h-4 text-emerald-700" />
+                Ekspor Rekap (CSV)
+              </button>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
@@ -504,10 +537,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     data!.attendance_records.map((rec) => (
                       <tr key={rec.attendance_id} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4 font-mono tabular-nums text-slate-700">{rec.attendance_id}</td>
-                        <td className="py-3 px-4">
-                          <div className="font-medium text-slate-900">{rec.employee_name}</div>
-                          <div className="font-mono text-slate-500 tabular-nums">{rec.nip}</div>
-                        </td>
+                        <td className="py-3 px-4 font-medium text-slate-900">{rec.employee_name}</td>
                         <td className="py-3 px-4 font-mono tabular-nums text-slate-700">{rec.tanggal}</td>
                         <td className="py-3 px-4">
                           <div className="font-mono font-semibold tabular-nums text-slate-900">{rec.jam_masuk || '-'}</div>
@@ -674,7 +704,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              {/* GPS & Security Controls */}
+              {/* GPS & Device Binding Controls */}
               <div className="pt-4 border-t border-slate-100 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
@@ -732,93 +762,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50">
-                    <span className="font-medium text-slate-800">Wajib Foto Selfie Kehadiran</span>
-                    <input
-                      type="checkbox"
-                      disabled={!isOperator}
-                      checked={draftSettings.require_selfie}
-                      onChange={(e) => setDraftSettings({ ...draftSettings, require_selfie: e.target.checked })}
-                      className="w-4 h-4 accent-emerald-700"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50">
-                    <span className="font-medium text-slate-800">Kunci Identitas Perangkat HP</span>
-                    <input
-                      type="checkbox"
-                      disabled={!isOperator}
-                      checked={draftSettings.require_device_binding}
-                      onChange={(e) =>
-                        setDraftSettings({ ...draftSettings, require_device_binding: e.target.checked })
-                      }
-                      className="w-4 h-4 accent-emerald-700"
-                    />
-                  </label>
-                </div>
+                <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-xs">
+                  <div>
+                    <div className="font-semibold text-slate-800">Kunci Identitas Perangkat HP (Anti Titip Absen)</div>
+                    <div className="text-slate-500 mt-0.5">
+                      Mengikat akun pegawai ke browser/HP pertama yang dipakai login. Tanpa foto selfie untuk menjaga efisiensi biaya cloud.
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    disabled={!isOperator}
+                    checked={draftSettings.require_device_binding}
+                    onChange={(e) =>
+                      setDraftSettings({ ...draftSettings, require_device_binding: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-emerald-700 shrink-0 ml-4"
+                  />
+                </label>
               </div>
 
-              {/* Google Apps Script Hybrid Mode Integration */}
-              <div className="pt-4 border-t border-slate-100 space-y-3">
-                <h3 className="text-sm font-bold text-slate-900">Integrasi Google Apps Script & Google Sheets (Opsi B)</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <button
-                    type="button"
-                    disabled={!isOperator}
-                    onClick={() => setDraftSettings({ ...draftSettings, backend_mode: 'HYBRID_LOCAL' })}
-                    className={`p-3.5 rounded-xl border text-left ${
-                      draftSettings.backend_mode === 'HYBRID_LOCAL'
-                        ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                        : 'border-slate-200 bg-white text-slate-700'
-                    }`}
-                  >
-                    <div className="font-semibold">Mode Lokal Hybrid (Siap Uji)</div>
-                    <div className="text-slate-500 mt-0.5">
-                      Menjalankan token HMAC-SHA256 & penyimpanan lokal server secara langsung.
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!isOperator}
-                    onClick={() => setDraftSettings({ ...draftSettings, backend_mode: 'LIVE_GAS' })}
-                    className={`p-3.5 rounded-xl border text-left ${
-                      draftSettings.backend_mode === 'LIVE_GAS'
-                        ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                        : 'border-slate-200 bg-white text-slate-700'
-                    }`}
-                  >
-                    <div className="font-semibold">Mode Live Google Apps Script</div>
-                    <div className="text-slate-500 mt-0.5">
-                      Meneruskan QR & transaksi absensi langsung ke Web App GAS & Google Sheets sekolah.
-                    </div>
-                  </button>
-                </div>
-
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="url"
-                    disabled={!isOperator}
-                    value={draftSettings.gas_web_app_url}
-                    onChange={(e) => setDraftSettings({ ...draftSettings, gas_web_app_url: e.target.value })}
-                    placeholder="https://script.google.com/macros/s/.../exec"
-                    className="flex-1 min-h-[42px] px-3 rounded-xl border border-slate-300 text-xs font-mono"
-                  />
-                  {isOperator && (
-                    <button
-                      type="button"
-                      onClick={handleTestGasConnection}
-                      className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 whitespace-nowrap"
-                    >
-                      Uji Koneksi GAS
-                    </button>
-                  )}
-                </div>
-
-                {gasTestFeedback && (
-                  <p className={`text-xs ${gasTestFeedback.ok ? 'text-emerald-700' : 'text-red-700'}`}>
-                    {gasTestFeedback.text}
+              {/* Cloud Firestore Status Summary Card */}
+              <div className="pt-4 border-t border-slate-100 space-y-2">
+                <h3 className="text-sm font-bold text-slate-900">Status Database Cloud (Firebase Firestore)</h3>
+                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-emerald-950">Tersambung ke Firebase Firestore</span>
+                    <span className="font-mono text-emerald-800">{FIREBASE_PROJECT_ID}</span>
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    Seluruh data pengaturan, akun pegawai, rekap kehadiran, dan penguncian token tersimpan persisten di Firebase Firestore dan kompatibel penuh dengan Vercel Serverless.
                   </p>
-                )}
+                </div>
               </div>
 
               {settingsFeedback && (
@@ -927,16 +901,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data!.qr_sessions.map((s) => (
-                    <tr key={s.token_id}>
-                      <td className="py-2.5 px-4 font-mono text-slate-900">{s.token_id}</td>
-                      <td className="py-2.5 px-4 font-mono text-slate-600">{s.session_id}</td>
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-slate-600">
-                        {s.created_at.replace('T', ' ').slice(0, 19)}
+                  {data!.qr_sessions.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-slate-500">
+                        Belum ada log sesi QR tersimpan (token diverifikasi secara stateless oleh HMAC server).
                       </td>
-                      <td className="py-2.5 px-4 font-semibold text-slate-800">{s.status}</td>
                     </tr>
-                  ))}
+                  ) : (
+                    data!.qr_sessions.map((s) => (
+                      <tr key={s.token_id}>
+                        <td className="py-2.5 px-4 font-mono text-slate-900">{s.token_id}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-600">{s.session_id}</td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums text-slate-600">
+                          {s.created_at.replace('T', ' ').slice(0, 19)}
+                        </td>
+                        <td className="py-2.5 px-4 font-semibold text-slate-800">{s.status}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -973,7 +955,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="p-5 border-b border-slate-200">
               <h2 className="text-base font-bold text-slate-900">Daftar Pegawai & Perangkat Terdaftar</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Operator dapat mereset pengikatan perangkat jika pegawai mengganti HP.
+                Pegawai masuk memakai Nama Lengkap &amp; Kata Sandi. Operator dapat mereset pengikatan perangkat jika pegawai mengganti HP.
               </p>
             </div>
             <div className="overflow-x-auto">
@@ -981,68 +963,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <th className="py-3 px-4 font-semibold">Nama & Jabatan</th>
-                    <th className="py-3 px-4 font-semibold">NIP</th>
                     <th className="py-3 px-4 font-semibold">Peran</th>
                     <th className="py-3 px-4 font-semibold">ID Perangkat</th>
                     {isOperator && <th className="py-3 px-4 font-semibold text-right">Aksi</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data!.employees.map((emp) => (
-                    <tr key={emp.employee_id}>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-900">{emp.nama}</div>
-                        <div className="text-slate-500">{emp.jabatan}</div>
+                  {data!.employees.length === 0 ? (
+                    <tr>
+                      <td colSpan={isOperator ? 4 : 3} className="py-8 text-center text-slate-500">
+                        Belum ada pegawai terdaftar. Tambahkan guru dan kepala sekolah di formulir samping.
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-700">{emp.nip}</td>
-                      <td className="py-3 px-4 font-medium text-slate-700">{emp.role}</td>
-                      <td className="py-3 px-4 font-mono text-slate-600">
-                        {emp.registered_device_id ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Smartphone className="w-3.5 h-3.5 text-emerald-700" />
-                            {emp.registered_device_id.slice(0, 14)}
-                          </span>
-                        ) : (
-                          'Belum Terikat'
-                        )}
-                      </td>
-                      {isOperator && (
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            disabled={!emp.registered_device_id}
-                            onClick={() => void handleResetDevice(emp.employee_id)}
-                            className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 text-xs font-medium text-slate-700"
-                          >
-                            Reset HP
-                          </button>
-                        </td>
-                      )}
                     </tr>
-                  ))}
+                  ) : (
+                    data!.employees.map((emp) => (
+                      <tr key={emp.employee_id}>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-slate-900">{emp.nama}</div>
+                          <div className="text-slate-500">{emp.jabatan}</div>
+                        </td>
+                        <td className="py-3 px-4 font-medium text-slate-700">{emp.role}</td>
+                        <td className="py-3 px-4 font-mono text-slate-600">
+                          {emp.registered_device_id ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Smartphone className="w-3.5 h-3.5 text-emerald-700" />
+                              {emp.registered_device_id.slice(0, 14)}
+                            </span>
+                          ) : (
+                            'Belum Terikat'
+                          )}
+                        </td>
+                        {isOperator && (
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              disabled={!emp.registered_device_id}
+                              onClick={() => void handleResetDevice(emp.employee_id)}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 text-xs font-medium text-slate-700"
+                            >
+                              Reset HP
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
           </div>
 
           {isOperator && (
-            <form onSubmit={handleCreateEmployee} className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 space-y-3.5 h-fit">
+            <form
+              onSubmit={handleCreateEmployee}
+              className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 space-y-3.5 h-fit"
+            >
               <div className="flex items-center gap-2">
                 <Plus className="w-5 h-5 text-emerald-700" />
                 <h3 className="text-base font-bold text-slate-900">Tambah Pegawai Baru</h3>
               </div>
+              <p className="text-xs text-slate-500">
+                Pegawai akan masuk ke portal memakai <strong>Nama Lengkap</strong> (tanpa NIP) dan kata sandi ini.
+              </p>
+
               <div className="text-xs space-y-3">
-                <div>
-                  <label className="block text-slate-600 mb-1">NIP</label>
-                  <input
-                    required
-                    type="text"
-                    value={newNip}
-                    onChange={(e) => setNewNip(e.target.value)}
-                    placeholder="Contoh: 199501012023011005"
-                    className="w-full min-h-[40px] px-3 rounded-lg border border-slate-300 font-mono"
-                  />
-                </div>
                 <div>
                   <label className="block text-slate-600 mb-1">Nama Lengkap</label>
                   <input
@@ -1050,7 +1034,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     type="text"
                     value={newNama}
                     onChange={(e) => setNewNama(e.target.value)}
-                    placeholder="Nama beserta gelar"
+                    placeholder="Contoh: Ustadzah Siti Nurhaliza, S.Pd"
                     className="w-full min-h-[40px] px-3 rounded-lg border border-slate-300"
                   />
                 </div>
@@ -1060,7 +1044,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     type="text"
                     value={newJabatan}
                     onChange={(e) => setNewJabatan(e.target.value)}
-                    placeholder="Guru Kelas / Staf"
+                    placeholder="Guru Kelas / Kepala Sekolah / Staf"
                     className="w-full min-h-[40px] px-3 rounded-lg border border-slate-300"
                   />
                 </div>
@@ -1077,30 +1061,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-600 mb-1">Kata Sandi / PIN Awal</label>
+                  <label className="block text-slate-600 mb-1">Kata Sandi (min. 6 karakter)</label>
                   <input
                     required
-                    minLength={4}
+                    minLength={6}
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimal 4 karakter"
+                    placeholder="Minimal 6 karakter"
                     className="w-full min-h-[40px] px-3 rounded-lg border border-slate-300"
                   />
                 </div>
               </div>
 
               {empFeedback && (
-                <p className={`text-xs ${empFeedback.ok ? 'text-emerald-700' : 'text-red-700'}`}>
-                  {empFeedback.text}
-                </p>
+                <div
+                  className={`p-3 rounded-xl border text-xs space-y-2 ${
+                    empFeedback.ok
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-red-50 border-red-200 text-red-900'
+                  }`}
+                >
+                  <p>{empFeedback.text}</p>
+                  {empFeedback.needsProviderSetup && (
+                    <a
+                      href={FIREBASE_CONSOLE_AUTH_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 font-semibold underline text-red-800 hover:text-red-950"
+                    >
+                      Aktifkan Email/Password di Firebase Console
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
               )}
 
               <button
                 type="submit"
-                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                disabled={savingEmployee}
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold"
               >
-                Simpan Pegawai
+                {savingEmployee ? 'Menyimpan Akun...' : 'Simpan Pegawai'}
               </button>
             </form>
           )}

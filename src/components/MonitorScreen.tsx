@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Maximize2, Minimize2, RefreshCw, ShieldAlert, ShieldCheck, Smartphone, Wifi, WifiOff } from 'lucide-react';
-import type { ActiveQRResponse } from '../types/attendance';
+import {
+  defaultSystemSettings,
+  getWitaDateParts,
+  subscribePublicSettings,
+} from '../services/firestoreAttendance';
+import type { ActiveQRResponse, SystemSettings } from '../types/attendance';
 
 interface MonitorScreenProps {
   onExitMonitor: () => void;
 }
 
 export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) => {
+  const [settings, setSettings] = useState<SystemSettings>(() => defaultSystemSettings());
   const [qrData, setQrData] = useState<ActiveQRResponse | null>(null);
   const [qrImageUrl, setQrImageUrl] = useState<string>('');
   const [secondsLeft, setSecondsLeft] = useState<number>(30);
@@ -23,16 +29,62 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
 
   const effectiveOffline = isOffline || simulatedOffline;
 
+  // Live subscribe to public /settings/global in Firestore
+  useEffect(() => {
+    const unsub = subscribePublicSettings((next) => {
+      setSettings(next);
+    });
+    return () => unsub();
+  }, []);
+
   const fetchActiveQR = useCallback(async () => {
     if (effectiveOffline || fetchingRef.current) return;
     fetchingRef.current = true;
+
     try {
+      const nowWita = getWitaDateParts(new Date(Date.now() + serverOffsetMs));
+
+      if (!settings.qr_enabled) {
+        setQrData({
+          active: false,
+          reason: 'Sesi QR Code sedang dinonaktifkan oleh Operator.',
+          interval_seconds: settings.qr_interval_seconds,
+          server_time_iso: nowWita.iso,
+          server_time_epoch: Math.floor(Date.now() / 1000),
+          jakarta_date: nowWita.date,
+          jakarta_time: nowWita.time,
+        });
+        setQrImageUrl('');
+        setSecondsLeft(0);
+        setFetchError(null);
+        return;
+      }
+
+      if (settings.enforce_schedule) {
+        const hm = nowWita.hm;
+        const inCheckIn = hm >= settings.checkin_start && hm <= settings.checkin_end;
+        const inCheckOut = hm >= settings.checkout_start && hm <= settings.checkout_end;
+        if (!inCheckIn && !inCheckOut) {
+          setQrData({
+            active: false,
+            reason: `Di luar jadwal absensi (${settings.checkin_start}-${settings.checkin_end} & ${settings.checkout_start}-${settings.checkout_end} WITA).`,
+            interval_seconds: settings.qr_interval_seconds,
+            server_time_iso: nowWita.iso,
+            server_time_epoch: Math.floor(Date.now() / 1000),
+            jakarta_date: nowWita.date,
+            jakarta_time: nowWita.time,
+          });
+          setQrImageUrl('');
+          setSecondsLeft(0);
+          setFetchError(null);
+          return;
+        }
+      }
+
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch('/api/qr/active', {
-        cache: 'no-store',
-        signal: controller.signal,
-      });
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      const url = `/api/qr/active?session_id=${encodeURIComponent(settings.current_session_id)}&interval=${settings.qr_interval_seconds}`;
+      const res = await fetch(url, { cache: 'no-store', signal: controller.signal });
       clearTimeout(timeout);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
@@ -47,16 +99,13 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
       if (data.active && data.qr_token && data.expires_at) {
         const remaining = Math.max(0, data.expires_at - data.server_time_epoch);
         setSecondsLeft(remaining);
-        const url = await QRCode.toDataURL(data.qr_token, {
+        const imgUrl = await QRCode.toDataURL(data.qr_token, {
           width: 460,
           margin: 2,
           errorCorrectionLevel: 'M',
-          color: {
-            dark: '#064e3b',
-            light: '#ffffff',
-          },
+          color: { dark: '#064e3b', light: '#ffffff' },
         });
-        setQrImageUrl(url);
+        setQrImageUrl(imgUrl);
       } else {
         setQrImageUrl('');
         setSecondsLeft(0);
@@ -68,9 +117,25 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
     } finally {
       fetchingRef.current = false;
     }
-  }, [effectiveOffline]);
+  }, [effectiveOffline, serverOffsetMs, settings]);
 
-  // Listen for browser online/offline transitions
+  // Refetch immediately when settings (session_id, interval, qr_enabled) change
+  useEffect(() => {
+    if (effectiveOffline) {
+      setQrImageUrl('');
+      setQrData(null);
+      return;
+    }
+    void fetchActiveQR();
+    const retryInterval = setInterval(() => {
+      if (!qrData || fetchError) {
+        void fetchActiveQR();
+      }
+    }, 4000);
+    return () => clearInterval(retryInterval);
+  }, [effectiveOffline, fetchActiveQR, fetchError, qrData]);
+
+  // Browser online/offline transitions
   useEffect(() => {
     const handleOnline = () => {
       setIsOffline(false);
@@ -89,23 +154,7 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
     };
   }, []);
 
-  // Fetch immediately when online or when leaving simulated offline
-  useEffect(() => {
-    if (effectiveOffline) {
-      setQrImageUrl('');
-      setQrData(null);
-      return;
-    }
-    void fetchActiveQR();
-    const retryInterval = setInterval(() => {
-      if (!qrData || fetchError) {
-        void fetchActiveQR();
-      }
-    }, 4000);
-    return () => clearInterval(retryInterval);
-  }, [effectiveOffline, fetchActiveQR, fetchError, qrData]);
-
-  // Real-time server-synced clock & countdown ticker (every 500ms)
+  // Server-synced clock & countdown ticker
   useEffect(() => {
     const tick = () => {
       const serverNowMs = Date.now() + serverOffsetMs;
@@ -134,7 +183,6 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
         const rem = Math.max(0, qrData.expires_at - nowEpoch);
         setSecondsLeft(rem);
         if (rem === 0 && !fetchingRef.current) {
-          // Immediately clear expired QR image before fetching fresh token
           setQrImageUrl('');
           void fetchActiveQR();
         }
@@ -146,7 +194,6 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
     return () => clearInterval(id);
   }, [serverOffsetMs, effectiveOffline, qrData, fetchActiveQR]);
 
-  // Fullscreen listener
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFsChange);
@@ -161,11 +208,11 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
         await document.exitFullscreen();
       }
     } catch {
-      // Ignore fullscreen denial in restricted iframes
+      // Ignore fullscreen denial in iframes
     }
   };
 
-  const intervalTotal = qrData?.interval_seconds || 30;
+  const intervalTotal = qrData?.interval_seconds || settings.qr_interval_seconds || 30;
   const progressPct = qrData?.active ? Math.min(100, Math.max(0, (secondsLeft / intervalTotal) * 100)) : 0;
 
   return (
@@ -173,7 +220,6 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
       ref={rootRef}
       className="min-h-screen w-full bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8"
     >
-      {/* Top School Header */}
       <header className="max-w-7xl w-full mx-auto flex flex-col lg:flex-row items-center justify-between gap-4 pb-6 border-b border-emerald-700/60">
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/95 p-1.5 shadow-lg shrink-0 flex items-center justify-center">
@@ -189,7 +235,7 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
               LAYAR ABSENSI SDIT AL IZZAH POHUWATO
             </p>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              SDIT Al Izzah Pohuwato
+              {settings.school_name}
             </h1>
             <p className="text-sm text-emerald-100/90 mt-0.5">
               Sistem Absensi Pegawai Berbasis Dynamic QR Code Terverifikasi Server
@@ -197,7 +243,6 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
           </div>
         </div>
 
-        {/* Real-time Server Clock & Kiosk Controls */}
         <div className="flex flex-col sm:flex-row items-center gap-4">
           <div className="text-center sm:text-right bg-emerald-950/50 border border-emerald-700/60 rounded-xl px-5 py-3">
             <div className="text-xs text-emerald-200">{clockLabel.date}</div>
@@ -239,9 +284,7 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
         </div>
       </header>
 
-      {/* Main Center QR Focal Stage */}
       <main className="max-w-6xl w-full mx-auto my-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Left/Center QR Card */}
         <div className="lg:col-span-7 flex flex-col items-center">
           <div className="w-full max-w-lg bg-white text-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-emerald-200/30 flex flex-col items-center">
             <h2 className="text-xl sm:text-2xl font-bold text-emerald-950 text-center">
@@ -251,7 +294,6 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
               Silakan buka website absensi melalui HP Anda, kemudian pindai QR Code yang tampil di layar.
             </p>
 
-            {/* QR Frame or Offline / Inactive State */}
             <div className="mt-6 w-full aspect-square max-w-[340px] rounded-2xl border-2 border-emerald-900/15 bg-slate-50 flex flex-col items-center justify-center p-4 relative overflow-hidden">
               {effectiveOffline || fetchError ? (
                 <div className="text-center px-4">
@@ -287,7 +329,6 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
               )}
             </div>
 
-            {/* Countdown Timer */}
             <div className="w-full mt-6">
               <div className="flex items-center justify-between text-sm font-semibold text-emerald-950 mb-2">
                 <span>QR BERGANTI DALAM:</span>
@@ -308,14 +349,13 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
                 />
               </div>
               <div className="mt-3 flex items-center justify-between text-xs text-slate-500 font-mono tabular-nums">
-                <span>Sesi: {qrData?.session_id || '-'}</span>
+                <span>Sesi: {qrData?.session_id || settings.current_session_id}</span>
                 <span>ID Token: {qrData?.token_id || '-'}</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Right Instructions & Live System Status */}
         <div className="lg:col-span-5 flex flex-col gap-5">
           <div className="bg-emerald-950/60 border border-emerald-700/60 rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-4">
@@ -360,7 +400,7 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
                 <span className="w-6 h-6 rounded-full bg-emerald-800 text-amber-300 font-mono text-xs font-bold flex items-center justify-center shrink-0">
                   1
                 </span>
-                <span>Buka portal absensi SDIT Al Izzah Pohuwato di browser HP dan login dengan NIP Anda.</span>
+                <span>Buka portal absensi SDIT Al Izzah Pohuwato di browser HP dan login dengan <strong>Nama &amp; Password</strong> Anda.</span>
               </li>
               <li className="flex gap-3">
                 <span className="w-6 h-6 rounded-full bg-emerald-800 text-amber-300 font-mono text-xs font-bold flex items-center justify-center shrink-0">
@@ -378,7 +418,7 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
                 <span className="w-6 h-6 rounded-full bg-emerald-800 text-amber-300 font-mono text-xs font-bold flex items-center justify-center shrink-0">
                   4
                 </span>
-                <span>Ambil foto selfie verifikasi lalu arahkan kamera ke QR Code pada monitor ini sebelum waktu habis.</span>
+                <span>Arahkan kamera belakang HP ke QR Code pada monitor ini sebelum hitungan mundur habis.</span>
               </li>
             </ol>
           </div>
@@ -386,8 +426,8 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
       </main>
 
       <footer className="max-w-7xl w-full mx-auto pt-4 border-t border-emerald-800/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-emerald-200/80">
-        <span>ADMIN ABSEN SDIT AL IZZAH POHUWATO · Keamanan Token Kriptografis Server</span>
-        <span>QR Code tidak menyimpan NIP atau data pribadi pegawai</span>
+        <span>ADMIN ABSEN SDIT AL IZZAH POHUWATO · Firebase Firestore &amp; HMAC-SHA256</span>
+        <span>QR Code tidak menyimpan data pribadi pegawai</span>
       </footer>
     </div>
   );
