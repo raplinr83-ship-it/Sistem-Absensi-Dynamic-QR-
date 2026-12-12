@@ -21,18 +21,20 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
   const [simulatedOffline, setSimulatedOffline] = useState<boolean>(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
   const [clockLabel, setClockLabel] = useState<{ date: string; time: string }>({ date: '-', time: '--:--:--' });
 
   const fetchingRef = useRef<boolean>(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const qrDataRef = useRef<ActiveQRResponse | null>(null);
+  const fetchErrorRef = useRef<string | null>(null);
+  const serverOffsetRef = useRef<number>(0);
 
   const effectiveOffline = isOffline || simulatedOffline;
 
-  // Live subscribe to public /settings/global in Firestore
+  // Live subscribe to public /settings/global in Firestore (avoid unnecessary re-renders if unchanged)
   useEffect(() => {
     const unsub = subscribePublicSettings((next) => {
-      setSettings(next);
+      setSettings((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     });
     return () => unsub();
   }, []);
@@ -42,10 +44,10 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
     fetchingRef.current = true;
 
     try {
-      const nowWita = getWitaDateParts(new Date(Date.now() + serverOffsetMs));
+      const nowWita = getWitaDateParts(new Date(Date.now() + serverOffsetRef.current));
 
       if (!settings.qr_enabled) {
-        setQrData({
+        const disabledData: ActiveQRResponse = {
           active: false,
           reason: 'Sesi QR Code sedang dinonaktifkan oleh Operator.',
           interval_seconds: settings.qr_interval_seconds,
@@ -53,7 +55,10 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
           server_time_epoch: Math.floor(Date.now() / 1000),
           jakarta_date: nowWita.date,
           jakarta_time: nowWita.time,
-        });
+        };
+        qrDataRef.current = disabledData;
+        fetchErrorRef.current = null;
+        setQrData(disabledData);
         setQrImageUrl('');
         setSecondsLeft(0);
         setFetchError(null);
@@ -65,7 +70,7 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
         const inCheckIn = hm >= settings.checkin_start && hm <= settings.checkin_end;
         const inCheckOut = hm >= settings.checkout_start && hm <= settings.checkout_end;
         if (!inCheckIn && !inCheckOut) {
-          setQrData({
+          const outOfScheduleData: ActiveQRResponse = {
             active: false,
             reason: `Di luar jadwal absensi (${settings.checkin_start}-${settings.checkin_end} & ${settings.checkout_start}-${settings.checkout_end} WITA).`,
             interval_seconds: settings.qr_interval_seconds,
@@ -73,7 +78,10 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
             server_time_epoch: Math.floor(Date.now() / 1000),
             jakarta_date: nowWita.date,
             jakarta_time: nowWita.time,
-          });
+          };
+          qrDataRef.current = outOfScheduleData;
+          fetchErrorRef.current = null;
+          setQrData(outOfScheduleData);
           setQrImageUrl('');
           setSecondsLeft(0);
           setFetchError(null);
@@ -91,8 +99,10 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
       }
       const data = (await res.json()) as ActiveQRResponse;
       if (data.server_time_epoch) {
-        setServerOffsetMs(data.server_time_epoch * 1000 - Date.now());
+        serverOffsetRef.current = data.server_time_epoch * 1000 - Date.now();
       }
+      qrDataRef.current = data;
+      fetchErrorRef.current = null;
       setQrData(data);
       setFetchError(null);
 
@@ -111,38 +121,44 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
         setSecondsLeft(0);
       }
     } catch {
-      setFetchError('Koneksi terputus, QR Code dinonaktifkan sementara');
+      const errMsg = 'Koneksi terputus, QR Code dinonaktifkan sementara';
+      fetchErrorRef.current = errMsg;
+      qrDataRef.current = null;
+      setFetchError(errMsg);
       setQrImageUrl('');
       setQrData(null);
     } finally {
       fetchingRef.current = false;
     }
-  }, [effectiveOffline, serverOffsetMs, settings]);
+  }, [effectiveOffline, settings]);
 
-  // Refetch immediately when settings (session_id, interval, qr_enabled) change
+  // Refetch only when connection recovers or settings change (never on qrData update)
   useEffect(() => {
     if (effectiveOffline) {
+      qrDataRef.current = null;
       setQrImageUrl('');
       setQrData(null);
       return;
     }
     void fetchActiveQR();
     const retryInterval = setInterval(() => {
-      if (!qrData || fetchError) {
+      if (!qrDataRef.current || fetchErrorRef.current) {
         void fetchActiveQR();
       }
     }, 4000);
     return () => clearInterval(retryInterval);
-  }, [effectiveOffline, fetchActiveQR, fetchError, qrData]);
+  }, [effectiveOffline, fetchActiveQR]);
 
   // Browser online/offline transitions
   useEffect(() => {
     const handleOnline = () => {
       setIsOffline(false);
+      fetchErrorRef.current = null;
       setFetchError(null);
     };
     const handleOffline = () => {
       setIsOffline(true);
+      qrDataRef.current = null;
       setQrImageUrl('');
       setQrData(null);
     };
@@ -154,10 +170,10 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
     };
   }, []);
 
-  // Server-synced clock & countdown ticker
+  // Server-synced clock & countdown ticker (rotates QR strictly when countdown hits 0)
   useEffect(() => {
     const tick = () => {
-      const serverNowMs = Date.now() + serverOffsetMs;
+      const serverNowMs = Date.now() + serverOffsetRef.current;
       const serverDateObj = new Date(serverNowMs);
 
       const dateStr = new Intl.DateTimeFormat('id-ID', {
@@ -178,9 +194,10 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
 
       setClockLabel({ date: dateStr, time: `${timeStr} WITA` });
 
-      if (!effectiveOffline && qrData?.active && qrData.expires_at) {
+      const activeQr = qrDataRef.current;
+      if (!effectiveOffline && activeQr?.active && activeQr.expires_at) {
         const nowEpoch = Math.floor(serverNowMs / 1000);
-        const rem = Math.max(0, qrData.expires_at - nowEpoch);
+        const rem = Math.max(0, activeQr.expires_at - nowEpoch);
         setSecondsLeft(rem);
         if (rem === 0 && !fetchingRef.current) {
           setQrImageUrl('');
@@ -192,7 +209,7 @@ export const MonitorScreen: React.FC<MonitorScreenProps> = ({ onExitMonitor }) =
     tick();
     const id = setInterval(tick, 500);
     return () => clearInterval(id);
-  }, [serverOffsetMs, effectiveOffline, qrData, fetchActiveQR]);
+  }, [effectiveOffline, fetchActiveQR]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
